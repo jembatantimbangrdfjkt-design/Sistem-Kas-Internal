@@ -1,9 +1,9 @@
-// Notifikasi email ke approver lewat Brevo.
+// Notifikasi email ke approver, dikirim lewat Gmail (Apps Script) atau Brevo.
 //
-// API key Brevo tidak pernah ada di browser. Aplikasi hanya memberi tahu
-// Apps Script ("ada cuti baru, id X") beserta token login. Apps Script
-// (apps-script/notifikasi.gs) memeriksa token, membaca setting dan API key
-// dari database, lalu mengirim email lewat Brevo.
+// Aplikasi hanya memberi tahu Apps Script ("ada cuti baru, id X") beserta token
+// login. Apps Script (apps-script/notifikasi.gs) memeriksa token, membaca setting
+// dari database, lalu mengirim email: langsung dari akun Google pemilik script
+// (GMAIL), atau lewat API Brevo (BREVO). API key Brevo tidak pernah ada di browser.
 //
 //   /notifRelay/url        URL Web App Apps Script (boleh dibaca semua; ditulis SUPERADMIN)
 //   /admin/notifikasi      setting pengirim & penerima (hanya SUPERADMIN)
@@ -21,6 +21,7 @@ let notifDraft = null;
 function defaultNotifSettings() {
     return {
         enabled: false,
+        provider: 'GMAIL',
         senderName: 'Sistem Kas Internal JT RDF',
         senderEmail: '',
         appUrl: location.origin + location.pathname,
@@ -34,6 +35,7 @@ function defaultNotifSettings() {
 function normalizeNotifSettings(raw) {
     const base = defaultNotifSettings();
     const s = { ...base, ...(raw || {}) };
+    if (s.provider !== 'BREVO') s.provider = 'GMAIL';
     s.events = {};
     NOTIF_EVENTS.forEach(({ key }) => {
         const ev = (raw && raw.events && raw.events[key]) || base.events[key];
@@ -69,6 +71,8 @@ function renderNotifSettings() {
 
     const setVal = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v ?? ''; };
     document.getElementById('notifEnabled').checked = !!s.enabled;
+    setVal('notifProvider', s.provider);
+    applyNotifProviderView(s.provider);
     setVal('notifRelayUrlInput', s.relayUrl);
     setVal('notifSenderName', s.senderName);
     setVal('notifSenderEmail', s.senderEmail);
@@ -113,6 +117,19 @@ function renderNotifSettings() {
     }
 }
 
+// Kolom khusus Brevo (email pengirim, API key) hanya tampil kalau Brevo dipilih.
+function applyNotifProviderView(provider) {
+    document.querySelectorAll('[data-brevo-only]').forEach(el => el.classList.toggle('hidden', provider !== 'BREVO'));
+    setTxt('notifProviderHint', provider === 'BREVO'
+        ? 'Butuh akun Brevo, email pengirim terverifikasi, dan API key.'
+        : 'Email dikirim dari akun Google pemilik Apps Script (maks. 100 email/hari untuk Gmail biasa).');
+}
+
+function onNotifProviderChange() {
+    readNotifForm();
+    applyNotifProviderView(notifDraft.provider);
+}
+
 function addNotifRecipient(key) {
     readNotifForm();
     const input = document.getElementById(`notifAdd_${key}`);
@@ -134,6 +151,7 @@ function removeNotifRecipient(key, index) {
 
 function readNotifForm() {
     notifDraft.enabled = document.getElementById('notifEnabled').checked;
+    notifDraft.provider = document.getElementById('notifProvider').value === 'BREVO' ? 'BREVO' : 'GMAIL';
     notifDraft.senderName = document.getElementById('notifSenderName').value.trim();
     notifDraft.senderEmail = document.getElementById('notifSenderEmail').value.trim().toLowerCase();
     notifDraft.appUrl = document.getElementById('notifAppUrl').value.trim();
@@ -151,16 +169,20 @@ function handleSaveNotifSettings(e) {
     if (relayUrl && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(relayUrl)) {
         return showToast('URL Apps Script harus berbentuk https://script.google.com/macros/s/.../exec', 'error');
     }
+    if (s.senderEmail && !EMAIL_PATTERN.test(s.senderEmail)) return showToast('Email pengirim tidak valid.', 'error');
     if (s.enabled) {
         if (!relayUrl) return showToast('Isi URL Apps Script sebelum mengaktifkan notifikasi.', 'error');
-        if (!EMAIL_PATTERN.test(s.senderEmail)) return showToast('Email pengirim tidak valid.', 'error');
         if (!s.senderName) return showToast('Nama pengirim wajib diisi.', 'error');
-        if (!apiKey && !(appState.notifSettings && appState.notifSettings.apiKeyUpdatedAt)) return showToast('Isi API key Brevo.', 'error');
+        if (s.provider === 'BREVO') {
+            if (!s.senderEmail) return showToast('Email pengirim wajib diisi untuk Brevo.', 'error');
+            if (!apiKey && !(appState.notifSettings && appState.notifSettings.apiKeyUpdatedAt)) return showToast('Isi API key Brevo.', 'error');
+        }
     }
 
     const updates = {
         'admin/notifikasi': {
             enabled: s.enabled,
+            provider: s.provider,
             senderName: s.senderName,
             senderEmail: s.senderEmail,
             appUrl: s.appUrl,

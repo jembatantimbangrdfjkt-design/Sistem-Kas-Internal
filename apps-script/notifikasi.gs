@@ -1,11 +1,14 @@
 /**
- * Pengirim notifikasi email (Brevo) untuk Sistem Kas Internal JT RDF.
+ * Pengirim notifikasi email untuk Sistem Kas Internal JT RDF.
+ * Cara kirim diatur di aplikasi (Pengaturan -> Notifikasi Email):
+ *   GMAIL : dikirim langsung dari akun Google pemilik script ini (MailApp)
+ *   BREVO : dikirim lewat API Brevo
  *
  * Aplikasi web memanggil Web App ini setelah ada pengajuan cuti / tukar shift.
  * Script ini:
  *   1. memeriksa token login Firebase pengirim permintaan,
  *   2. membaca data pengajuan, setting, dan API key Brevo dari Realtime Database,
- *   3. mengirim email lewat Brevo, lalu menandai pengajuan supaya tidak dikirim dua kali.
+ *   3. mengirim email (Gmail atau Brevo), lalu menandai pengajuan supaya tidak dikirim dua kali.
  *
  * CARA PASANG (sekali saja):
  *   1. Login ke Google dengan akun yang punya akses Owner/Editor ke project Firebase
@@ -18,8 +21,10 @@
  *        Execute as: Me
  *        Who has access: Anyone
  *      Izinkan akses yang diminta, lalu salin "Web app URL" (berakhiran /exec).
- *   6. Di aplikasi: Pengaturan -> Notifikasi Email -> tempel URL itu, isi Brevo, Simpan,
- *      lalu klik "Kirim email tes".
+ *   6. Di aplikasi: Pengaturan -> Notifikasi Email -> tempel URL itu, pilih cara kirim,
+ *      isi penerima, Simpan, lalu kirim email tes.
+ *
+ * Untuk GMAIL, email terkirim atas nama akun Google yang men-deploy script ini.
  *
  * Kalau kode ini diubah: Deploy -> Manage deployments -> edit -> Version: New version.
  * (URL tetap sama.)
@@ -65,7 +70,7 @@ function handleRequest(req) {
       all = uniq([].concat(recipientsOf(cfg, 'cuti'), recipientsOf(cfg, 'tukarShift')));
     }
     if (!all.length) throw new Error('Belum ada penerima.');
-    sendBrevo(cfg, apiKey, all, 'Email tes - Sistem Kas Internal JT RDF', layout(
+    sendEmail(cfg, apiKey, all, 'Email tes - Sistem Kas Internal JT RDF', layout(
       'Email tes berhasil',
       '<p>Pengaturan notifikasi email sudah benar. Email ini dikirim oleh ' + esc(role.nama) + '.</p>',
       cfg.appUrl));
@@ -98,7 +103,7 @@ function handleRequest(req) {
 
     const mail = kind.build(item);
     try {
-      sendBrevo(cfg, apiKey, to, mail.subject, layout(mail.title, mail.body, cfg.appUrl));
+      sendEmail(cfg, apiKey, to, mail.subject, layout(mail.title, mail.body, cfg.appUrl));
       dbPatch(path + '/notifikasiEmail', { terkirim: new Date().toISOString(), jumlahPenerima: to.length });
       return { ok: true, sentTo: to };
     } catch (err) {
@@ -157,7 +162,22 @@ function layout(title, body, appUrl) {
     '<p style="margin-top:28px;font-size:12px;color:#94a3b8">Email otomatis dari Sistem Kas Internal Jembatan Timbang RDF Jakarta.</p></div>';
 }
 
-// ---------- Brevo ----------
+// ---------- pengiriman ----------
+
+function sendEmail(cfg, apiKey, to, subject, html) {
+  if (cfg.provider === 'BREVO') return sendBrevo(cfg, apiKey, to, subject, html);
+  return sendGmail(cfg, to, subject, html);
+}
+
+function sendGmail(cfg, to, subject, html) {
+  if (MailApp.getRemainingDailyQuota() < to.length) throw new Error('Kuota kirim Gmail hari ini sudah habis. Coba lagi besok.');
+  MailApp.sendEmail({
+    to: to.join(','),
+    subject: subject,
+    htmlBody: html,
+    name: cfg.senderName || 'Sistem Kas RDF'
+  });
+}
 
 function sendBrevo(cfg, apiKey, to, subject, html) {
   if (!apiKey) throw new Error('API key Brevo belum diatur.');

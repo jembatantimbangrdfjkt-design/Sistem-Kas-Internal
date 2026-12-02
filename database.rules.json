@@ -105,7 +105,7 @@
       "notifikasi": {
         ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
         ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
-        ".validate": "newData.hasChildren(['enabled', 'senderName', 'senderEmail']) && newData.child('enabled').isBoolean()"
+        ".validate": "newData.hasChildren(['enabled', 'senderName']) && newData.child('enabled').isBoolean() && (!newData.child('provider').exists() || newData.child('provider').val().matches(/^(GMAIL|BREVO)$/))"
       },
       "brevoApiKey": {
         ".read": false,

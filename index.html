@@ -986,7 +986,7 @@
                             <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-envelope"></i></div>
                             <div>
                                 <h2 class="font-bold text-slate-800 text-lg">Notifikasi Email</h2>
-                                <p class="text-xs text-slate-500">Kirim email ke approver saat ada pengajuan baru (lewat Brevo).</p>
+                                <p class="text-xs text-slate-500">Kirim email ke approver saat ada pengajuan baru (lewat Gmail atau Brevo).</p>
                             </div>
                         </div>
                         <label class="inline-flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
@@ -1001,14 +1001,22 @@
                             <p class="text-[11px] text-slate-500 mt-1">Didapat setelah deploy kode <code>apps-script/notifikasi.gs</code> sebagai Web App.</p>
                         </div>
                         <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Cara kirim</label>
+                            <select id="notifProvider" onchange="onNotifProviderChange()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="GMAIL">Gmail (lewat Apps Script)</option>
+                                <option value="BREVO">Brevo</option>
+                            </select>
+                            <p id="notifProviderHint" class="text-[11px] text-slate-500 mt-1"></p>
+                        </div>
+                        <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">Nama pengirim</label>
                             <input id="notifSenderName" maxlength="80" autocomplete="off" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
                         </div>
-                        <div>
+                        <div data-brevo-only>
                             <label class="block text-xs font-bold text-slate-700 mb-1">Email pengirim</label>
                             <input id="notifSenderEmail" type="email" autocomplete="off" placeholder="harus sudah terverifikasi di Brevo" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
                         </div>
-                        <div>
+                        <div data-brevo-only>
                             <label class="block text-xs font-bold text-slate-700 mb-1">API key Brevo</label>
                             <input id="notifApiKey" type="password" autocomplete="new-password" placeholder="xkeysib-..." class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
                             <p id="notifApiKeyStatus" class="text-[11px] text-slate-500 mt-1">-</p>
