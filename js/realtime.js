@@ -16,23 +16,40 @@ function stopRealtimeListeners() {
 
 // Data akun hanya untuk SUPERADMIN; dikosongkan saat peran berganti.
 function clearAccountData() {
-    Object.assign(appState, { roles: {}, usernames: {}, defaultPassword: null });
+    Object.assign(appState, { roles: {}, usernames: {}, defaultPassword: null, notifSettings: null });
+    notifDraft = null;
 }
 
 function startRealtimeListeners() {
     if (isSuperAdmin()) {
         listen('roles', snapshot => {
             appState.roles = snapshot.val() || {};
-            if (appState.activeTab === 'profil') renderAccountManagement();
+            if (appState.activeTab === 'pengaturan') renderAccountManagement();
         });
         listen('usernames', snapshot => {
             appState.usernames = snapshot.val() || {};
         });
         listen('admin/defaultPassword', snapshot => {
             appState.defaultPassword = snapshot.val() || null;
-            if (appState.activeTab === 'profil') renderAccountManagement();
+            if (appState.activeTab === 'pengaturan') renderAccountManagement();
+        });
+        listen('admin/notifikasi', snapshot => {
+            appState.notifSettings = snapshot.val() || null;
+            notifDraft = null; // ambil ulang dari database
+            if (appState.activeTab === 'pengaturan') renderNotifSettings();
         });
     }
+
+    listen('members', snapshot => {
+        applyMembers(snapshot.val());
+        onMembersChanged();
+    });
+
+    listen('notifRelay/url', snapshot => {
+        appState.notifRelayUrl = snapshot.val() || null;
+        notifDraft = null;
+        if (appState.activeTab === 'pengaturan') renderNotifSettings();
+    });
 
     listen('seragam', snapshot => {
         appState.seragamData = snapshot.val() || null;

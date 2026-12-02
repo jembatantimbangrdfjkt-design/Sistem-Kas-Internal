@@ -229,8 +229,10 @@ function handleSaveCuti(e) {
         disetujuiOleh: ''
     };
 
-    database.ref('cuti').push(newCuti)
+    const cutiRef = database.ref('cuti').push();
+    cutiRef.set(newCuti)
         .then(() => {
+            notifyApprovers('cuti', cutiRef.key);
             showToast('Pengajuan cuti berhasil dikirim. Menunggu ACC SPV.', 'success');
             document.getElementById('formPengajuanCuti')?.reset();
             setDefaultDates();

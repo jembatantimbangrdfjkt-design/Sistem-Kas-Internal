@@ -11,6 +11,7 @@
       "JT",
       "JT.png",
       "logo_RDF1.png",
+      "apps-script/**",
       "**/.*",
       "**/node_modules/**"
     ],

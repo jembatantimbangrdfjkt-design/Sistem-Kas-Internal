@@ -1,7 +1,11 @@
 // Pola shift dan tabel jadwal.
 
 function getBaseShift(memberName, targetDateString) {
-    if (memberName.includes("Ahmad Rafi")) {
+    const member = getMemberRecord(memberName);
+    if (!member || member.pola === 'TANPA') return '-';
+
+    // Pola kantor: Senin–Jumat pagi, Minggu libur, Sabtu selang-seling (Pk / libur).
+    if (member.pola === 'KANTOR') {
         const [y, m, d] = targetDateString.split('-').map(Number);
         const targetDate = new Date(y, m-1, d);
         const dayOfWeek = targetDate.getDay(); 
@@ -16,8 +20,8 @@ function getBaseShift(memberName, targetDateString) {
         }
     }
 
-    const offset = MEMBER_SHIFT_OFFSETS[memberName];
-    if (offset === undefined) return '-'; 
+    const offset = Number(member.offset);
+    if (!Number.isInteger(offset)) return '-';
 
     let diffDays = getDaysDiffUTC(SHIFT_ANCHOR_DATE, targetDateString);
     let index = (offset + diffDays) % 8;

@@ -1,20 +1,19 @@
 // Data master, konstanta, dan state aplikasi.
 
 // ================= DATA MASTER & CONSTANTS =================
-const MASTER_MEMBERS = [
-    "Ahmad Rafi Al Hadad", "Muhammad Rifki", "Hilmah Hapsari", "Indah Farihatuzzaman",
-    "Diva Kirana Ramadhani", "Lisnawati Dewi", "Opan", "Kiki Zakyah Apriyani",
-    "Latifa Safitri", "Pirda Ripiani", "Asep Sinuraya", "Makiyatul Husna",
-    "Tiara Adelia Agustin", "Vitri Khardiyanti", "Nia Sumarni", "Rizka",
-    "Putri Parliah", "Shopwatul Musfiqoh"
-];
-
-const ORDERED_JADWAL_MEMBERS = [
+// Daftar anggota disimpan di /members dan dikelola SUPERADMIN (menu Pengaturan -> Anggota).
+// Daftar di bawah hanya bawaan: dipakai selama /members masih kosong.
+const DEFAULT_MEMBER_ORDER = [
     "Ahmad Rafi Al Hadad", "Kiki Zakyah Apriyani", "Vitri Khardiyanti", "Shopwatul Musfiqoh", "Lisnawati Dewi",
     "Opan", "Diva Kirana Ramadhani", "Makiyatul Husna", "Nia Sumarni",
     "Asep Sinuraya", "Latifa Safitri", "Indah Farihatuzzaman", "Tiara Adelia Agustin", "Putri Parliah",
     "Muhammad Rifki", "Rizka", "Hilmah Hapsari", "Pirda Ripiani"
 ];
+
+// Diisi ulang oleh applyMembers() (js/anggota.js) setiap /members berubah.
+let MEMBERS = [];                // semua anggota (aktif & nonaktif): { id, nama, aktif, urutan, pola, offset }
+let MASTER_MEMBERS = [];         // nama anggota aktif, urut sesuai jadwal
+let ORDERED_JADWAL_MEMBERS = []; // sama dengan MASTER_MEMBERS
 
 const START_MONTH = 8; // Agustus
 const MONTHS_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
@@ -25,7 +24,8 @@ const DEFAULT_LEAVE_QUOTA = 12; // Jatah Cuti Tahunan Standard
 // Shift Pattern Constants
 const SHIFT_ANCHOR_DATE = '2026-10-01'; // Reference date for base calculation
 const SHIFT_CYCLE = ['P', 'P', 'S', 'S', 'M', 'M', 'X', 'X']; // The 8 day repeating cycle
-const MEMBER_SHIFT_OFFSETS = {
+// Grup rotasi bawaan (offset dalam siklus 8 hari).
+const DEFAULT_SHIFT_OFFSETS = {
     "Kiki Zakyah Apriyani": 7, "Vitri Khardiyanti": 7, "Shopwatul Musfiqoh": 7, "Lisnawati Dewi": 7,
     "Opan": 1, "Diva Kirana Ramadhani": 1, "Makiyatul Husna": 1, "Nia Sumarni": 1,
     "Asep Sinuraya": 3, "Latifa Safitri": 3, "Indah Farihatuzzaman": 3, "Tiara Adelia Agustin": 3, "Putri Parliah": 3,
@@ -58,7 +58,10 @@ let appState = {
     // Hanya terisi untuk SUPERADMIN (manajemen akun):
     roles: {},
     usernames: {},
-    defaultPassword: null
+    defaultPassword: null,
+    notifSettings: null,
+    // URL Apps Script pengirim notifikasi (dibaca semua orang)
+    notifRelayUrl: null
 };
 
 let confirmActionCallback = null;

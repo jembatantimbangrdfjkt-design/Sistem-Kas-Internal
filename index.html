@@ -78,6 +78,10 @@
                     <span id="lockProfilBadge" class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-blue-950/60 text-orange-300 border border-orange-500/20"><i class="fa-solid fa-lock text-[9px]"></i></span>
                 </button>
 
+                <button onclick="switchTab('pengaturan')" id="tab-pengaturan" class="hidden tab-btn w-full px-3 py-3 rounded-xl font-medium text-sm transition-all duration-200 flex items-center text-white/80 hover:bg-white/10">
+                    <i class="fa-solid fa-sliders mr-3 w-5 text-center"></i> Pengaturan
+                </button>
+
                 <div id="externalSystems" class="mt-4 pt-4 border-t border-white/10 space-y-1">
                     <p class="px-2 pb-2 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Akses Sistem</p>
                     <a href="https://sso.rdfjakarta.id/Account/Login" target="_blank" rel="noopener noreferrer" class="w-full px-3 py-3 rounded-xl font-medium text-sm transition-all duration-200 flex items-center text-white/80 hover:bg-white/10" title="Buka akses penimbangan">
@@ -822,61 +826,209 @@
                 </form>
             </div>
 
-            <!-- MANAJEMEN AKUN KHUSUS SUPERADMIN -->
-            <div id="accountManagementBox" class="hidden glass-card rounded-2xl p-6 border border-white/60 space-y-5">
-                <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
-                    <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center"><i class="fa-solid fa-users-gear"></i></div>
-                    <div>
-                        <h2 class="font-bold text-slate-800 text-lg">Manajemen Akun</h2>
-                        <p class="text-xs text-slate-500">Khusus SUPERADMIN: buat, nonaktifkan, aktifkan kembali, atau hapus akun.</p>
+        </section>
+
+        <!-- PENGATURAN (KHUSUS SUPERADMIN) -->
+        <section id="content-pengaturan" class="tab-content hidden space-y-6">
+            <div class="glass-card rounded-2xl p-5 border border-white/60 flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-sliders"></i></div>
+                <div>
+                    <h2 class="font-extrabold text-slate-800 text-base">Pengaturan</h2>
+                    <p class="text-xs text-slate-500">Khusus SUPERADMIN.</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="switchSettingsTab('akun')" id="settingsTabBtn-akun" class="settings-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition"><i class="fa-solid fa-users-gear mr-2"></i>Akun</button>
+                <button type="button" onclick="switchSettingsTab('anggota')" id="settingsTabBtn-anggota" class="settings-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition"><i class="fa-solid fa-people-group mr-2"></i>Anggota</button>
+                <button type="button" onclick="switchSettingsTab('notifikasi')" id="settingsTabBtn-notifikasi" class="settings-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition"><i class="fa-solid fa-envelope mr-2"></i>Notifikasi Email</button>
+            </div>
+
+            <div id="settingsPane-akun" class="settings-pane space-y-6">
+                <div id="accountManagementBox" class="glass-card rounded-2xl p-6 border border-white/60 space-y-5">
+                    <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center"><i class="fa-solid fa-users-gear"></i></div>
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-lg">Manajemen Akun</h2>
+                            <p class="text-xs text-slate-500">Khusus SUPERADMIN: buat, nonaktifkan, aktifkan kembali, atau hapus akun.</p>
+                        </div>
+                    </div>
+                    <form id="formDefaultPassword" onsubmit="handleSaveDefaultPassword(event)" class="rounded-xl border border-blue-100 bg-blue-50/60 p-4 flex flex-col md:flex-row md:items-end gap-3">
+                        <div class="flex-1">
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Password default <span class="font-normal text-slate-500">(<span id="defaultPasswordStatus">-</span>)</span></label>
+                            <div class="relative">
+                                <input id="defaultPasswordInput" type="password" required minlength="6" maxlength="80" autocomplete="off" placeholder="Minimal 6 karakter" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 pr-10 bg-white outline-none focus:ring-2 focus:ring-blue-500">
+                                <button type="button" onclick="toggleDefaultPasswordVisible()" title="Tampilkan / sembunyikan" class="absolute right-2 top-1.5 p-1 text-slate-400 hover:text-slate-600"><i class="fa-solid fa-eye"></i></button>
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-1">Dipakai untuk akun baru dan reset password. Pengguna wajib menggantinya saat login pertama. Hanya SUPERADMIN yang bisa melihat ini.</p>
+                        </div>
+                        <button type="submit" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shadow whitespace-nowrap"><i class="fa-solid fa-key mr-2"></i>Simpan</button>
+                    </form>
+                    <form id="formCreateAccount" onsubmit="handleCreateAccount(event)" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Nama</label>
+                            <select id="newAccountMember" required onchange="onNewAccountMemberChange()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white outline-none focus:ring-2 focus:ring-blue-500"></select>
+                            <input id="newAccountOtherName" maxlength="60" autocomplete="off" placeholder="Nama lengkap (bukan anggota)" class="hidden mt-2 w-full text-sm border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Username untuk login</label>
+                            <input id="newAccountUsername" required minlength="3" maxlength="30" pattern="[a-z0-9_\-]{3,30}" title="Huruf kecil, angka, strip, atau garis bawah. Tanpa spasi dan titik." autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="huruf kecil, tanpa spasi" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Hak akses</label>
+                            <select id="newAccountRole" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="ANGGOTA">ANGGOTA</option>
+                                <option value="ADMIN">ADMIN</option>
+                                <option value="SPV">SPV</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-3 flex flex-wrap items-center justify-between gap-2">
+                            <p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info mr-1"></i>Password awal = password default. Pengguna wajib menggantinya saat login pertama.</p>
+                            <button type="submit" id="createAccountBtn" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl shadow"><i class="fa-solid fa-user-plus mr-2"></i>Buat Akun</button>
+                        </div>
+                    </form>
+                    <div class="border-t border-slate-100 pt-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <h3 class="font-bold text-slate-800 text-sm">Daftar Akun Pengguna</h3>
+                            <span class="text-[11px] text-slate-500">Akun nonaktif tidak dapat login. Reset password mengembalikan password ke password default.</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs min-w-[650px]">
+                                <thead class="bg-slate-100 text-slate-600 uppercase"><tr><th class="p-3">Nama</th><th class="p-3">Username</th><th class="p-3">Hak akses</th><th class="p-3">Status</th><th class="p-3 text-center">Tindakan</th></tr></thead>
+                                <tbody id="accountManagementBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
-                <form id="formDefaultPassword" onsubmit="handleSaveDefaultPassword(event)" class="rounded-xl border border-blue-100 bg-blue-50/60 p-4 flex flex-col md:flex-row md:items-end gap-3">
-                    <div class="flex-1">
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Password default <span class="font-normal text-slate-500">(<span id="defaultPasswordStatus">-</span>)</span></label>
-                        <div class="relative">
-                            <input id="defaultPasswordInput" type="password" required minlength="6" maxlength="80" autocomplete="off" placeholder="Minimal 6 karakter" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 pr-10 bg-white outline-none focus:ring-2 focus:ring-blue-500">
-                            <button type="button" onclick="toggleDefaultPasswordVisible()" title="Tampilkan / sembunyikan" class="absolute right-2 top-1.5 p-1 text-slate-400 hover:text-slate-600"><i class="fa-solid fa-eye"></i></button>
+
+                <!-- IMPORT AKUN DARI BACKUP -->
+                <div class="glass-card rounded-2xl p-6 border border-white/60 space-y-4">
+                    <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center"><i class="fa-solid fa-file-import"></i></div>
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-lg">Import Akun dari Backup</h2>
+                            <p class="text-xs text-slate-500">Buat ulang akun lama dari file backup JSON (Firebase Console &rarr; Export JSON). File hanya dibaca di browser ini, tidak di-upload.</p>
                         </div>
-                        <p class="text-[11px] text-slate-500 mt-1">Dipakai untuk akun baru dan reset password. Pengguna wajib menggantinya saat login pertama. Hanya SUPERADMIN yang bisa melihat ini.</p>
                     </div>
-                    <button type="submit" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shadow whitespace-nowrap"><i class="fa-solid fa-key mr-2"></i>Simpan</button>
-                </form>
-                <form id="formCreateAccount" onsubmit="handleCreateAccount(event)" class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Nama</label>
-                        <select id="newAccountMember" required onchange="onNewAccountMemberChange()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white outline-none focus:ring-2 focus:ring-blue-500"></select>
-                        <input id="newAccountOtherName" maxlength="60" autocomplete="off" placeholder="Nama lengkap (bukan anggota)" class="hidden mt-2 w-full text-sm border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <label class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shadow cursor-pointer">
+                            <i class="fa-solid fa-folder-open mr-2"></i>Pilih file backup
+                            <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="handleImportFile(event)">
+                        </label>
+                        <span id="importFileName" class="text-xs text-slate-500">Belum ada file dipilih.</span>
                     </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Username untuk login</label>
-                        <input id="newAccountUsername" required minlength="3" maxlength="30" pattern="[a-z0-9_\-]{3,30}" title="Huruf kecil, angka, strip, atau garis bawah. Tanpa spasi dan titik." autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="huruf kecil, tanpa spasi" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
+                    <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Password lama <b>tidak</b> diimpor karena sudah bocor. Semua akun hasil import memakai password default dan wajib ganti password saat login pertama. Simpan file backup baik-baik: isinya memuat password lama.</p>
+                    <div id="importPreview" class="hidden space-y-3">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs min-w-[760px]">
+                                <thead class="bg-slate-100 text-slate-600 uppercase"><tr><th class="p-3 w-10"></th><th class="p-3">Akun lama</th><th class="p-3">Nama di aplikasi</th><th class="p-3">Username</th><th class="p-3">Hak akses</th><th class="p-3">Keterangan</th></tr></thead>
+                                <tbody id="importTableBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                            </table>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span id="importProgress" class="text-xs text-slate-500"></span>
+                            <button type="button" id="importExecuteBtn" onclick="executeImport()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl shadow"><i class="fa-solid fa-file-import mr-2"></i>Import yang dicentang</button>
+                        </div>
                     </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Hak akses</label>
-                        <select id="newAccountRole" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white outline-none focus:ring-2 focus:ring-blue-500">
-                            <option value="ANGGOTA">ANGGOTA</option>
-                            <option value="ADMIN">ADMIN</option>
-                            <option value="SPV">SPV</option>
-                        </select>
+                </div>
+            </div>
+
+            <div id="settingsPane-anggota" class="settings-pane hidden space-y-6">
+                <div class="glass-card rounded-2xl p-6 border border-white/60 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center"><i class="fa-solid fa-people-group"></i></div>
+                            <div>
+                                <h2 class="font-bold text-slate-800 text-lg">Kelola Anggota</h2>
+                                <p class="text-xs text-slate-500">Dipakai di pilihan nama kas, cuti, tukar shift, jadwal kerja, dan daftar belum bayar.</p>
+                            </div>
+                        </div>
+                        <span id="memberCountText" class="text-xs text-slate-500"></span>
                     </div>
-                    <div class="md:col-span-3 flex flex-wrap items-center justify-between gap-2">
-                        <p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info mr-1"></i>Password awal = password default. Pengguna wajib menggantinya saat login pertama.</p>
-                        <button type="submit" id="createAccountBtn" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl shadow"><i class="fa-solid fa-user-plus mr-2"></i>Buat Akun</button>
+
+                    <div id="memberMigrateBox" class="hidden rounded-xl border border-blue-200 bg-blue-50/70 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <p class="text-xs text-blue-900"><i class="fa-solid fa-circle-info mr-1"></i>Daftar anggota masih memakai bawaan dari kode program. Pindahkan ke database supaya bisa ditambah, dinonaktifkan, dan diatur shift-nya dari sini.</p>
+                        <button type="button" onclick="migrateMembersToDatabase()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow whitespace-nowrap"><i class="fa-solid fa-database mr-2"></i>Pindahkan ke database</button>
                     </div>
-                </form>
-                <div class="border-t border-slate-100 pt-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                        <h3 class="font-bold text-slate-800 text-sm">Daftar Akun Pengguna</h3>
-                        <span class="text-[11px] text-slate-500">Akun nonaktif tidak dapat login. Reset password mengembalikan password ke password default.</span>
-                    </div>
+
+                    <form id="formAddMember" onsubmit="handleAddMember(event)" class="hidden grid grid-cols-1 md:grid-cols-3 gap-3 items-end" data-member-edit>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Nama lengkap</label>
+                            <input id="newMemberName" required maxlength="60" autocomplete="off" placeholder="Ejaan harus benar, tidak bisa diubah" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Pola shift</label>
+                            <select id="newMemberPattern" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white outline-none focus:ring-2 focus:ring-blue-500"></select>
+                        </div>
+                        <div class="flex justify-end">
+                            <button type="submit" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow"><i class="fa-solid fa-user-plus mr-2"></i>Tambah Anggota</button>
+                        </div>
+                    </form>
+
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs min-w-[650px]">
-                            <thead class="bg-slate-100 text-slate-600 uppercase"><tr><th class="p-3">Nama</th><th class="p-3">Username</th><th class="p-3">Hak akses</th><th class="p-3">Status</th><th class="p-3 text-center">Tindakan</th></tr></thead>
-                            <tbody id="accountManagementBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                        <table class="w-full text-left text-xs min-w-[760px]">
+                            <thead class="bg-slate-100 text-slate-600 uppercase"><tr><th class="p-3">Urutan</th><th class="p-3">Nama</th><th class="p-3">Pola shift</th><th class="p-3 text-center">Hari ini</th><th class="p-3 text-center">Akun</th><th class="p-3">Status</th><th class="p-3 text-center">Tindakan</th></tr></thead>
+                            <tbody id="memberTableBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
                         </table>
                     </div>
+                    <p class="text-[11px] text-slate-500">Urutan dipakai di tabel jadwal kerja dan rekap laporan. Anggota nonaktif tidak muncul di pilihan nama, tapi riwayatnya tetap tersimpan. Nama tidak bisa diubah karena riwayat kas dan cuti tersambung lewat nama.</p>
                 </div>
+            </div>
+
+            <div id="settingsPane-notifikasi" class="settings-pane hidden space-y-6">
+                <!-- NOTIFIKASI EMAIL (BREVO) -->
+                <form id="notifSettingsBox" onsubmit="handleSaveNotifSettings(event)" class="glass-card rounded-2xl p-6 border border-white/60 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-envelope"></i></div>
+                            <div>
+                                <h2 class="font-bold text-slate-800 text-lg">Notifikasi Email</h2>
+                                <p class="text-xs text-slate-500">Kirim email ke approver saat ada pengajuan baru (lewat Brevo).</p>
+                            </div>
+                        </div>
+                        <label class="inline-flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
+                            <input type="checkbox" id="notifEnabled" class="w-4 h-4"> Aktifkan notifikasi
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 mb-1">URL Apps Script (Web App)</label>
+                            <input id="notifRelayUrlInput" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
+                            <p class="text-[11px] text-slate-500 mt-1">Didapat setelah deploy kode <code>apps-script/notifikasi.gs</code> sebagai Web App.</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Nama pengirim</label>
+                            <input id="notifSenderName" maxlength="80" autocomplete="off" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Email pengirim</label>
+                            <input id="notifSenderEmail" type="email" autocomplete="off" placeholder="harus sudah terverifikasi di Brevo" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">API key Brevo</label>
+                            <input id="notifApiKey" type="password" autocomplete="new-password" placeholder="xkeysib-..." class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
+                            <p id="notifApiKeyStatus" class="text-[11px] text-slate-500 mt-1">-</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Link aplikasi di email</label>
+                            <input id="notifAppUrl" type="url" autocomplete="off" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
+                            <p class="text-[11px] text-slate-500 mt-1">Tombol "Buka aplikasi" di email mengarah ke sini.</p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-sm mb-2">Penerima</h3>
+                        <div id="notifEventsBox" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+                    </div>
+
+                    <p class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"><i class="fa-solid fa-lock mr-1"></i>API key hanya bisa disimpan, tidak bisa dibaca kembali dari aplikasi. Yang bisa membacanya hanya Apps Script.</p>
+
+                    <div class="flex flex-wrap justify-end gap-2">
+                        <button type="button" id="notifTestBtn" onclick="sendNotifTest()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-700 text-xs font-bold rounded-xl"><i class="fa-solid fa-paper-plane mr-2"></i>Kirim email tes</button>
+                        <button type="submit" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow"><i class="fa-solid fa-save mr-2"></i>Simpan</button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 text-right">Email tes dikirim ke semua penerima di atas. Simpan dulu sebelum mengirim tes.</p>
+                </form>
             </div>
         </section>
 
@@ -1560,6 +1712,9 @@
     <script src="js/ui.js"></script>
     <script src="js/realtime.js"></script>
     <script src="js/auth.js"></script>
+    <script src="js/akun-import.js"></script>
+    <script src="js/notifikasi.js"></script>
+    <script src="js/anggota.js"></script>
     <script src="js/kas.js"></script>
     <script src="js/inventaris.js"></script>
     <script src="js/laporan.js"></script>

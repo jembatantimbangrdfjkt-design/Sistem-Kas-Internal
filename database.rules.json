@@ -98,6 +98,30 @@
         ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
         ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
         ".validate": "newData.isString() && newData.val().length >= 6"
+      },
+      "notifikasi": {
+        ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
+        ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
+        ".validate": "newData.hasChildren(['enabled', 'senderName', 'senderEmail']) && newData.child('enabled').isBoolean()"
+      },
+      "brevoApiKey": {
+        ".read": false,
+        ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
+        ".validate": "newData.isString() && newData.val().length >= 10 && newData.val().length <= 200"
+      }
+    },
+    "notifRelay": {
+      ".read": true,
+      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
+      "url": {
+        ".validate": "newData.isString() && newData.val().beginsWith('https://script.google.com/macros/s/')"
+      }
+    },
+    "members": {
+      ".read": true,
+      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
+      "$id": {
+        ".validate": "newData.hasChildren(['nama', 'aktif', 'urutan', 'pola']) && newData.child('nama').isString() && newData.child('nama').val().length >= 2 && newData.child('nama').val().length <= 60 && (!data.exists() || newData.child('nama').val() === data.child('nama').val()) && newData.child('aktif').isBoolean() && newData.child('urutan').isNumber() && newData.child('pola').val().matches(/^(ROTASI|KANTOR|TANPA)$/) && (newData.child('pola').val() !== 'ROTASI' || (newData.child('offset').isNumber() && newData.child('offset').val() >= 0 && newData.child('offset').val() <= 7))"
       }
     }
   }

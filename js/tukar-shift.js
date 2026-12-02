@@ -31,8 +31,10 @@ function handleSaveTukarShift(e) {
         disetujuiOleh: ''
     };
 
-    database.ref('tukar_shift').push(newTS)
+    const tsRef = database.ref('tukar_shift').push();
+    tsRef.set(newTS)
         .then(() => {
+            notifyApprovers('tukarShift', tsRef.key);
             showToast('Pengajuan tukar shift berhasil dikirim. Menunggu ACC PIC.', 'success');
             document.getElementById('formTukarShift')?.reset();
             document.getElementById('tsTglPemohon').value = todayStr();

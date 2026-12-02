@@ -368,6 +368,47 @@ function createLoginAccount(username, preferFresh) {
     });
 }
 
+// Cek data akun baru. Mengembalikan pesan kesalahan, atau null kalau valid.
+// reserved: username/nama yang sudah dipakai di batch yang sama (import).
+function validateNewAccount({ nama, username, role, isOther }, reserved = { usernames: new Set(), names: new Set() }) {
+    if (!nama) return isOther ? 'Isi nama lengkap.' : 'Pilih nama.';
+    if (!USERNAME_PATTERN.test(username)) return 'Username 3–30 karakter: huruf kecil, angka, strip, atau garis bawah. Tanpa spasi dan titik.';
+    if (!ASSIGNABLE_ROLES.includes(role)) return 'Hak akses tidak valid.';
+    if (role === 'ANGGOTA' && !MASTER_MEMBERS.includes(nama)) return 'Akun ANGGOTA harus memakai nama dari daftar anggota.';
+    if (isOther && MASTER_MEMBERS.includes(nama)) return `${nama} ada di daftar anggota. Pilih namanya langsung dari daftar.`;
+    const roles = Object.values(appState.roles || {}).filter(Boolean);
+    if ((appState.usernames || {})[username] || roles.some(r => r.username === username) || username === appState.username || reserved.usernames.has(username)) {
+        return 'Username sudah dipakai.';
+    }
+    if (roles.some(r => r.nama === nama) || reserved.names.has(nama)) return `${nama} sudah punya akun.`;
+    return null;
+}
+
+// Buat akun login (password default) + /roles + /usernames.
+function createAccount({ nama, username, role }, extra = {}) {
+    let created = null;
+    return createLoginAccount(username, false)
+        .then(acc => {
+            created = acc;
+            return database.ref().update({
+                [`roles/${acc.uid}`]: {
+                    role, nama, username, active: true, mustChangePassword: true,
+                    createdAt: new Date().toISOString(),
+                    createdBy: appState.adminName,
+                    ...extra
+                },
+                [`usernames/${username}`]: { uid: acc.uid, email: acc.email }
+            });
+        })
+        .catch(err => {
+            console.error(err);
+            const e = new Error(created
+                ? 'Akun login sudah dibuat, tapi hak akses gagal disimpan. Coba lagi dengan username yang sama.'
+                : authErrorMessage(err));
+            throw e;
+        });
+}
+
 function handleCreateAccount(e) {
     if (e) e.preventDefault();
     if (!isSuperAdmin()) return showToast('Hanya SUPERADMIN yang dapat membuat akun.', 'error');
@@ -375,54 +416,24 @@ function handleCreateAccount(e) {
 
     const picked = document.getElementById('newAccountMember').value;
     const isOther = picked === OTHER_NAME;
-    const nama = isOther ? document.getElementById('newAccountOtherName').value.trim() : picked;
-    const username = document.getElementById('newAccountUsername').value.trim().toLowerCase();
-    const role = document.getElementById('newAccountRole').value;
-
-    if (!nama) return showToast(isOther ? 'Isi nama lengkap.' : 'Pilih nama.', 'error');
-    if (!USERNAME_PATTERN.test(username)) return showToast('Username 3–30 karakter: huruf kecil, angka, strip, atau garis bawah. Tanpa spasi dan titik.', 'error');
-    if (!ASSIGNABLE_ROLES.includes(role)) return showToast('Hak akses tidak valid.', 'error');
-    if (role === 'ANGGOTA' && !MASTER_MEMBERS.includes(nama)) {
-        return showToast('Akun ANGGOTA harus memakai nama dari daftar anggota.', 'error');
-    }
-    if (isOther && MASTER_MEMBERS.includes(nama)) {
-        return showToast(`${nama} ada di daftar anggota. Pilih namanya langsung dari daftar.`, 'error');
-    }
-    const roles = Object.values(appState.roles || {});
-    if ((appState.usernames || {})[username] || roles.some(r => r && r.username === username) || username === appState.username) {
-        return showToast('Username sudah dipakai.', 'error');
-    }
-    if (roles.some(r => r && r.nama === nama)) {
-        return showToast(`${nama} sudah punya akun.`, 'error');
-    }
+    const account = {
+        nama: isOther ? document.getElementById('newAccountOtherName').value.trim() : picked,
+        username: document.getElementById('newAccountUsername').value.trim().toLowerCase(),
+        role: document.getElementById('newAccountRole').value,
+        isOther
+    };
+    const problem = validateNewAccount(account);
+    if (problem) return showToast(problem, 'error');
 
     const btn = document.getElementById('createAccountBtn');
     if (btn) btn.disabled = true;
-    let created = null;
-
-    createLoginAccount(username, false)
-        .then(acc => {
-            created = acc;
-            return database.ref().update({
-                [`roles/${acc.uid}`]: {
-                    role, nama, username, active: true, mustChangePassword: true,
-                    createdAt: new Date().toISOString(),
-                    createdBy: appState.adminName
-                },
-                [`usernames/${username}`]: { uid: acc.uid, email: acc.email }
-            });
-        })
+    createAccount(account)
         .then(() => {
             document.getElementById('formCreateAccount').reset();
             onNewAccountMemberChange();
-            showToast(`Akun ${nama} dibuat. Login: "${username}" + password default, lalu wajib ganti password.`, 'success');
+            showToast(`Akun ${account.nama} dibuat. Login: "${account.username}" + password default, lalu wajib ganti password.`, 'success');
         })
-        .catch(err => {
-            console.error(err);
-            showToast(created
-                ? 'Akun login sudah dibuat, tapi hak akses gagal disimpan. Coba buat lagi dengan username yang sama.'
-                : authErrorMessage(err), 'error');
-        })
+        .catch(err => showToast(err.message, 'error'))
         .finally(() => { if (btn) btn.disabled = false; });
 }
 

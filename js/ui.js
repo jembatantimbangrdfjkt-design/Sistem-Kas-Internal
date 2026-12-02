@@ -85,27 +85,20 @@ function switchTab(tabId) {
     else if (tabId === 'jadwal') renderJadwalTable();
     else if (tabId === 'laporan') renderLaporan();
     else if (tabId === 'profil') renderProfileTab();
+    else if (tabId === 'pengaturan') renderSettingsPage();
 }
 
 function renderProfileTab() {
     const notice = document.getElementById('profilAuthNotice');
     const box = document.getElementById('profilSettingsBox');
-    const accountBox = document.getElementById('accountManagementBox');
     if(appState.isLoggedIn) {
         notice.classList.add('hidden');
         box.classList.remove('hidden');
         document.getElementById('formProfile').reset();
         document.getElementById('profCurrentName').value = `${appState.adminName} (${appState.username} · ${appState.role})`;
-        if (isSuperAdmin()) {
-            accountBox?.classList.remove('hidden');
-            renderAccountManagement();
-        } else {
-            accountBox?.classList.add('hidden');
-        }
     } else {
         notice.classList.remove('hidden');
         box.classList.add('hidden');
-        accountBox?.classList.add('hidden');
     }
 }
 
@@ -138,7 +131,12 @@ function updateUIState() {
     const authIcon = document.getElementById('authIcon');
     if (authIcon) authIcon.className = loggedIn ? 'fa-solid fa-right-from-bracket mr-2 text-orange-300' : 'fa-solid fa-lock mr-2 text-blue-300';
 
-    ['lockKasBadge', 'lockExpBadge', 'lockInvBadge', 'lockReportBadge', 'lockProfilBadge', 'kasAuthNotice', 'pengeluaranAuthNotice', 'invAuthNotice', 'laporanAuthNotice'].forEach(id => {
+    // Menu Pengaturan hanya untuk SUPERADMIN.
+    document.getElementById('tab-pengaturan')?.classList.toggle('hidden', !userIsRafi);
+    if (!userIsRafi && appState.activeTab === 'pengaturan') switchTab('dashboard');
+    document.getElementById('lockProfilBadge')?.classList.toggle('hidden', appState.isLoggedIn);
+
+    ['lockKasBadge', 'lockExpBadge', 'lockInvBadge', 'lockReportBadge', 'kasAuthNotice', 'pengeluaranAuthNotice', 'invAuthNotice', 'laporanAuthNotice'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle('hidden', on);
     });
@@ -181,6 +179,32 @@ function updateUIState() {
     renderTukarShiftTable();
     renderLaporan();
     if(appState.activeTab === 'profil') renderProfileTab();
+    if(appState.activeTab === 'pengaturan') renderSettingsPage();
+}
+
+// ================= HALAMAN PENGATURAN (SUPERADMIN) =================
+
+let activeSettingsTab = 'akun';
+
+function switchSettingsTab(key) {
+    activeSettingsTab = key;
+    document.querySelectorAll('.settings-pane').forEach(el => el.classList.toggle('hidden', el.id !== `settingsPane-${key}`));
+    document.querySelectorAll('.settings-tab-btn').forEach(btn => {
+        const on = btn.id === `settingsTabBtn-${key}`;
+        btn.classList.toggle('bg-slate-800', on);
+        btn.classList.toggle('text-white', on);
+        btn.classList.toggle('bg-white', !on);
+        btn.classList.toggle('text-slate-600', !on);
+    });
+    renderSettingsPage();
+}
+
+function renderSettingsPage() {
+    if (!isSuperAdmin()) return;
+    if (!document.querySelector('.settings-tab-btn.bg-slate-800')) return switchSettingsTab(activeSettingsTab);
+    if (activeSettingsTab === 'akun') renderAccountManagement();
+    else if (activeSettingsTab === 'anggota') renderMemberManagement();
+    else if (activeSettingsTab === 'notifikasi') renderNotifSettings();
 }
 
 function getGreeting() {
