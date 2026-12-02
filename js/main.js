@@ -4,6 +4,7 @@ window.addEventListener('DOMContentLoaded', () => {
     try { appState.customLogo = localStorage.getItem('kasinternal_logo'); } catch (e) { }
     populateMemberDropdown();
     setDefaultDates();
+    syncTargetPeriodPicker();
     renderLogo();
     updateUIState();
     initAuth(); // memuat data (juga untuk tamu) dan memantau status login

@@ -61,12 +61,13 @@ function startRealtimeListeners() {
         const settings = snapshot.val() || {};
         appState.iuranPerBulan = Number(settings.iuranPerBulan) || 10000;
         appState.saldoAwal = Number(settings.saldoAwal) || 0;
-        appState.targetMonth = Number(settings.targetMonth) || 8;
+        appState.targetPeriod = /^\d{4}-\d{2}$/.test(settings.targetPeriod || '')
+            ? settings.targetPeriod
+            : legacyTargetToPeriod(settings.targetMonth);
 
         const iuranElem = document.getElementById('settingIuranPerBulan');
-        const monthSelect = document.getElementById('selectedKasMonth');
         if (iuranElem) iuranElem.value = appState.iuranPerBulan;
-        if (monthSelect) monthSelect.value = appState.targetMonth;
+        syncTargetPeriodPicker();
 
         renderDashboard();
         renderLaporan();

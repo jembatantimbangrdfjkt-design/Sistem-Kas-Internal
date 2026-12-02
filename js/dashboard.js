@@ -379,7 +379,7 @@ function renderStorage() {
         settings: {
             iuranPerBulan: appState.iuranPerBulan,
             saldoAwal: appState.saldoAwal,
-            targetMonth: appState.targetMonth
+            targetPeriod: appState.targetPeriod
         },
         customCutiQuota: appState.customCutiQuota || {},
         kas: pack(appState.kasEntries),
@@ -414,9 +414,9 @@ function renderUnpaidMembers() {
     const container = document.getElementById('unpaidMembersGrid');
     if (!container) return;
 
-    let reqMonths = getRequiredMonthsCount(appState.targetMonth);
+    let reqMonths = getRequiredMonthsCount(appState.targetPeriod);
     const reqAmount = reqMonths * appState.iuranPerBulan;
-    const targetMonthName = MONTHS_ID[appState.targetMonth - 1] || 'Bulan';
+    const targetMonthName = formatPeriod(appState.targetPeriod);
     setTxt('currentMonthName', targetMonthName);
 
     let unpaidList = [];

@@ -15,7 +15,8 @@ let MEMBERS = [];                // semua anggota (aktif & nonaktif): { id, nama
 let MASTER_MEMBERS = [];         // nama anggota aktif, urut sesuai jadwal
 let ORDERED_JADWAL_MEMBERS = []; // sama dengan MASTER_MEMBERS
 
-const START_MONTH = 8; // Agustus
+// Bulan pertama periode kas (bulan ke-1). Kewajiban iuran dihitung dari sini.
+const KAS_START_PERIOD = '2026-08';
 const MONTHS_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const DAYS_ABBR = ['Mg', 'Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb']; // index 0 is Sunday
 const FB_LIMIT_BYTES = 1024 * 1024 * 1024; // 1 GB
@@ -43,7 +44,7 @@ let appState = {
     role: 'GUEST',          // 'GUEST', 'ANGGOTA', 'ADMIN', 'SPV', 'SUPERADMIN'
     activeTab: 'dashboard',
     iuranPerBulan: 10000,
-    targetMonth: 8,
+    targetPeriod: '2026-08', // target pelunasan kas, format YYYY-MM
     saldoAwal: 0,
     kasEntries: [],
     pengeluaranEntries: [],

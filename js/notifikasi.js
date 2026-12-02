@@ -182,18 +182,30 @@ function handleSaveNotifSettings(e) {
         .catch(err => showWriteError(err, 'Gagal menyimpan setting notifikasi.'));
 }
 
+// Email tes ke semua penerima di setting.
 function sendNotifTest() {
+    runNotifTest(null, 'notifTestBtn');
+}
+
+// Email tes ke satu alamat (form tersembunyi "Tes kirim ke email tertentu").
+function sendNotifTestTo() {
+    const to = (document.getElementById('notifTestTo')?.value || '').trim().toLowerCase();
+    if (!EMAIL_PATTERN.test(to)) return showToast('Isi email tujuan yang valid.', 'error');
+    runNotifTest(to, 'notifTestToBtn');
+}
+
+function runNotifTest(to, buttonId) {
     if (!isSuperAdmin()) return showToast('Hanya SUPERADMIN.', 'error');
     const url = appState.notifRelayUrl;
     if (!url) return showToast('Simpan URL Apps Script dulu.', 'error');
-    const btn = document.getElementById('notifTestBtn');
+    const btn = document.getElementById(buttonId);
     if (btn) btn.disabled = true;
     showToast('Mengirim email tes...', 'info');
     auth.currentUser.getIdToken()
         .then(idToken => fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain' },
-            body: JSON.stringify({ action: 'test', idToken })
+            body: JSON.stringify(to ? { action: 'test', to, idToken } : { action: 'test', idToken })
         }))
         .then(res => res.json())
         .then(out => {

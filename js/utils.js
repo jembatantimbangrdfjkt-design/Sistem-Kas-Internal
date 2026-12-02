@@ -66,9 +66,23 @@ function getDaysDiffUTC(d1str, d2str) {
     return Math.floor((date2 - date1) / (1000 * 60 * 60 * 24));
 }
 
-function getRequiredMonthsCount(targetMonth) {
-    if (targetMonth >= START_MONTH) return targetMonth - START_MONTH + 1;
-    return (12 - START_MONTH + 1) + targetMonth;
+// Jumlah bulan iuran yang wajib dibayar dari awal periode kas sampai target (inklusif).
+function getRequiredMonthsCount(targetPeriod) {
+    const [sy, sm] = KAS_START_PERIOD.split('-').map(Number);
+    const [ty, tm] = String(targetPeriod || KAS_START_PERIOD).split('-').map(Number);
+    return Math.max(0, (ty - sy) * 12 + (tm - sm) + 1);
+}
+
+// "2026-10" -> "Oktober 2026"
+function formatPeriod(period) {
+    const [y, m] = String(period || '').split('-').map(Number);
+    return m ? `${MONTHS_ID[m - 1]} ${y}` : '-';
+}
+
+// Data lama hanya menyimpan nomor bulan (periode Agustus 2026 - Juli 2027).
+function legacyTargetToPeriod(month) {
+    const m = Number(month) || 8;
+    return `${m >= 8 ? 2026 : 2027}-${String(m).padStart(2, '0')}`;
 }
 
 function populateMemberDropdown() {

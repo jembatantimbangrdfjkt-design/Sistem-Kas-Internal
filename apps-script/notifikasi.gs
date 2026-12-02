@@ -55,7 +55,15 @@ function handleRequest(req) {
 
   if (req.action === 'test') {
     if (role.role !== 'SUPERADMIN') throw new Error('Hanya SUPERADMIN yang bisa mengirim email tes.');
-    const all = uniq([].concat(recipientsOf(cfg, 'cuti'), recipientsOf(cfg, 'tukarShift')));
+    // "to" = tes ke satu alamat tertentu; tanpa "to" = ke semua penerima di setting.
+    let all;
+    if (req.to) {
+      const to = String(req.to).trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new Error('Email tujuan tidak valid.');
+      all = [to];
+    } else {
+      all = uniq([].concat(recipientsOf(cfg, 'cuti'), recipientsOf(cfg, 'tukarShift')));
+    }
     if (!all.length) throw new Error('Belum ada penerima.');
     sendBrevo(cfg, apiKey, all, 'Email tes - Sistem Kas Internal JT RDF', layout(
       'Email tes berhasil',

@@ -7,7 +7,7 @@ function renderLaporan() {
 
     setTxt('rekapTarifBadge', formatRupiah(appState.iuranPerBulan));
 
-    let reqMonths = getRequiredMonthsCount(appState.targetMonth);
+    let reqMonths = getRequiredMonthsCount(appState.targetPeriod);
     const reqAmount = reqMonths * appState.iuranPerBulan;
 
     rekapTbody.innerHTML = MASTER_MEMBERS.map((m, idx) => {
@@ -58,11 +58,47 @@ function renderLaporan() {
     }
 }
 
-function changeTargetMonth(val) {
-    appState.targetMonth = parseInt(val);
-    if(appState.isAdminLoggedIn) database.ref('settings/targetMonth').set(appState.targetMonth).catch(err => showWriteError(err, 'Gagal menyimpan bulan target.'));
+// ================= TARGET PELUNASAN (bulan + tahun) =================
+
+// Isi pilihan tahun dan set dropdown sesuai appState.targetPeriod.
+function syncTargetPeriodPicker() {
+    const bulan = document.getElementById('kasTargetBulan');
+    const tahun = document.getElementById('kasTargetTahun');
+    if (!bulan || !tahun) return;
+    const [ty, tm] = appState.targetPeriod.split('-').map(Number);
+    const startYear = Number(KAS_START_PERIOD.slice(0, 4));
+    const lastYear = Math.max(new Date().getFullYear() + 1, ty);
+    const years = [];
+    for (let y = startYear; y <= lastYear; y++) years.push(y);
+    if (tahun.options.length !== years.length) {
+        tahun.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+    }
+    bulan.value = tm;
+    tahun.value = ty;
+    const n = getRequiredMonthsCount(appState.targetPeriod);
+    setTxt('kasTargetInfo', n > 0 ? `bulan ke-${n} kas` : `sebelum periode kas (${formatPeriod(KAS_START_PERIOD)})`);
+}
+
+function setTargetPeriod(period) {
+    appState.targetPeriod = period;
+    syncTargetPeriodPicker();
+    if (appState.isAdminLoggedIn) {
+        // targetMonth tetap ditulis supaya versi aplikasi lama masih bisa membaca.
+        database.ref('settings').update({ targetPeriod: period, targetMonth: Number(period.slice(5, 7)) })
+            .catch(err => showWriteError(err, 'Gagal menyimpan target bulan.'));
+    }
     renderUnpaidMembers();
     renderLaporan();
+}
+
+function changeTargetPeriod() {
+    const m = Number(document.getElementById('kasTargetBulan').value);
+    const y = Number(document.getElementById('kasTargetTahun').value);
+    setTargetPeriod(`${y}-${String(m).padStart(2, '0')}`);
+}
+
+function setTargetPeriodBulanIni() {
+    setTargetPeriod(todayYM());
 }
 
 function updateIuranSetting(val) {
@@ -122,7 +158,7 @@ function toggleResetUnpaidModal(show=true) {
 
 function executeResetUnpaid(mode) {
     if(!appState.isAdminLoggedIn) return;
-    let reqMonths = getRequiredMonthsCount(appState.targetMonth);
+    let reqMonths = getRequiredMonthsCount(appState.targetPeriod);
     const reqAmount = reqMonths * appState.iuranPerBulan;
 
     if (mode === 'mark-all-paid') {
@@ -139,7 +175,7 @@ function executeResetUnpaid(mode) {
                     jumlahBulan: months,
                     nominalPerBulan: appState.iuranPerBulan,
                     total: diff,
-                    catatan: `Pelunasan s/d ${MONTHS_ID[appState.targetMonth - 1]}`
+                    catatan: `Pelunasan s/d ${formatPeriod(appState.targetPeriod)}`
                 };
             }
         });
@@ -153,7 +189,7 @@ function executeResetUnpaid(mode) {
             toggleResetUnpaidModal(false);
         }
     } else if (mode === 'clear-month-kas') {
-        const targetYMStr = `2026-${String(appState.targetMonth).padStart(2, '0')}`;
+        const targetYMStr = appState.targetPeriod;
         const toRemove = appState.kasEntries.filter(e => mk(e.tanggal) === targetYMStr);
         const updates = {};
         toRemove.forEach(e => { updates[`kas/${e.id}`] = null; });
