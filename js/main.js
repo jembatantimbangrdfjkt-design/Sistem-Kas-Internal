@@ -6,7 +6,7 @@ window.addEventListener('DOMContentLoaded', () => {
     setDefaultDates();
     renderLogo();
     updateUIState();
-    startRealtimeListeners();
+    initAuth(); // memuat data (juga untuk tamu) dan memantau status login
 
     const printDateElem = document.getElementById('printDate');
     if (printDateElem) printDateElem.innerText = new Date().toLocaleDateString('id-ID', { dateStyle: 'full' });

@@ -3,41 +3,45 @@
     ".read": false,
     ".write": false,
     "roles": {
-      ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
+      ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/) && auth.uid !== $uid",
-        ".validate": "newData.hasChildren(['role', 'nama', 'active']) && newData.child('role').val().matches(/^(ANGGOTA|ADMIN|SPV|SUPERADMIN)$/) && newData.child('nama').isString() && newData.child('active').isBoolean()"
+        ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/) && auth.uid !== $uid",
+        ".validate": "newData.hasChildren(['role', 'nama', 'active']) && newData.child('role').val().matches(/^(ANGGOTA|ADMIN|SPV|SUPERADMIN)$/) && newData.child('nama').isString() && newData.child('active').isBoolean()",
+        "mustChangePassword": {
+          ".write": "auth != null && auth.uid === $uid && data.val() === true && newData.val() === false",
+          ".validate": "newData.isBoolean()"
+        }
       }
     },
     "kas": {
-      ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true",
-      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)",
+      ".read": true,
+      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)",
       "$id": {
         ".validate": "newData.hasChildren(['tanggal', 'nama', 'total']) && newData.child('tanggal').isString() && newData.child('tanggal').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('nama').isString() && newData.child('total').isNumber() && newData.child('total').val() >= 0"
       }
     },
     "pengeluaran": {
-      ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true",
-      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)",
+      ".read": true,
+      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)",
       "$id": {
         ".validate": "newData.hasChildren(['tanggal', 'judul', 'nominal']) && newData.child('tanggal').isString() && newData.child('tanggal').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('nominal').isNumber() && newData.child('nominal').val() >= 0"
       }
     },
     "inventaris": {
-      ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true",
-      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)",
+      ".read": true,
+      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)",
       "$id": {
         ".validate": "newData.hasChildren(['nama', 'qty']) && newData.child('qty').isNumber() && newData.child('qty').val() >= 0 && (!newData.child('qtyKeluar').exists() || newData.child('qtyKeluar').isNumber() && newData.child('qtyKeluar').val() >= 0)"
       }
     },
     "seragam": {
-      ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true",
-      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)"
+      ".read": true,
+      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)"
     },
     "settings": {
-      ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true",
-      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)",
+      ".read": true,
+      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)",
       "iuranPerBulan": {
         ".validate": "newData.isNumber() && newData.val() > 0"
       },
@@ -49,37 +53,52 @@
       }
     },
     "jadwal_cuti": {
-      ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true",
-      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)"
+      ".read": true,
+      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)"
     },
     "rekap_cuti": {
-      ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true",
-      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)"
+      ".read": true,
+      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)"
     },
     "customCutiQuota": {
-      ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true",
-      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
+      ".read": true,
+      ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
       "$member": {
         ".validate": "newData.isNumber() && newData.val() >= 0"
       }
     },
     "cuti": {
-      ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true",
+      ".read": true,
       "$id": {
-        ".write": "(!data.exists() && newData.exists() && newData.child('status').val() === 'PENDING' && (auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/) || (auth != null && root.child('roles/' + auth.uid).child('active').val() === true && newData.child('nama').val() === root.child('roles/' + auth.uid).child('nama').val()))) || (data.exists() && newData.exists() && auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SPV|SUPERADMIN)$/) && newData.child('nama').val() === data.child('nama').val() && newData.child('tglMulai').val() === data.child('tglMulai').val() && newData.child('tglSelesai').val() === data.child('tglSelesai').val() && newData.child('durasi').val() === data.child('durasi').val()) || (!newData.exists() && auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/))",
+        ".write": "(!data.exists() && newData.exists() && newData.child('status').val() === 'PENDING' && (auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/) || (auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && newData.child('nama').val() === root.child('roles/' + auth.uid).child('nama').val()))) || (data.exists() && newData.exists() && auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SPV)$/) && newData.child('nama').val() === data.child('nama').val() && newData.child('tglMulai').val() === data.child('tglMulai').val() && newData.child('tglSelesai').val() === data.child('tglSelesai').val() && newData.child('durasi').val() === data.child('durasi').val()) || (!newData.exists() && auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/))",
         ".validate": "newData.hasChildren(['nama', 'tglMulai', 'tglSelesai', 'status']) && newData.child('tglMulai').isString() && newData.child('tglMulai').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('tglSelesai').isString() && newData.child('tglSelesai').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('tglSelesai').val() >= newData.child('tglMulai').val() && newData.child('status').val().matches(/^(PENDING|APPROVED|REJECTED)$/)"
       }
     },
     "tukar_shift": {
-      ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true",
+      ".read": true,
       "$id": {
-        ".write": "(!data.exists() && newData.exists() && newData.child('status').val() === 'PENDING' && (auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/) || (auth != null && root.child('roles/' + auth.uid).child('active').val() === true && newData.child('pemohon').val() === root.child('roles/' + auth.uid).child('nama').val()))) || (data.exists() && newData.exists() && auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/) && newData.child('pemohon').val() === data.child('pemohon').val() && newData.child('pengganti').val() === data.child('pengganti').val() && newData.child('tglShiftPemohon').val() === data.child('tglShiftPemohon').val() && newData.child('tglShiftPengganti').val() === data.child('tglShiftPengganti').val()) || (!newData.exists() && auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/))",
+        ".write": "(!data.exists() && newData.exists() && newData.child('status').val() === 'PENDING' && (auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/) || (auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && newData.child('pemohon').val() === root.child('roles/' + auth.uid).child('nama').val()))) || (data.exists() && newData.exists() && auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/) && newData.child('pemohon').val() === data.child('pemohon').val() && newData.child('pengganti').val() === data.child('pengganti').val() && newData.child('tglShiftPemohon').val() === data.child('tglShiftPemohon').val() && newData.child('tglShiftPengganti').val() === data.child('tglShiftPengganti').val()) || (!newData.exists() && auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/))",
         ".validate": "newData.hasChildren(['pemohon', 'pengganti', 'tglShiftPemohon', 'status']) && newData.child('pemohon').val() !== newData.child('pengganti').val() && newData.child('status').val().matches(/^(PENDING|APPROVED|REJECTED)$/)"
       }
     },
     "users": {
       ".read": false,
       ".write": false
+    },
+    "usernames": {
+      ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
+      "$username": {
+        ".read": true,
+        ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
+        ".validate": "newData.hasChildren(['uid', 'email']) && newData.child('uid').isString() && newData.child('email').isString() && newData.child('email').val().endsWith('@kas-database-7a19b.firebaseapp.com')"
+      }
+    },
+    "admin": {
+      "defaultPassword": {
+        ".read": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
+        ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(SUPERADMIN)$/)",
+        ".validate": "newData.isString() && newData.val().length >= 6"
+      }
     }
   }
 }

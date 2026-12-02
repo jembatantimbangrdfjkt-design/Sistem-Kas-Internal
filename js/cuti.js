@@ -111,14 +111,8 @@ function onCutiMemberChange() {
     }
 }
 
-function isUserRafi() {
-    if (!appState.isAdminLoggedIn || !appState.adminName) return false;
-    const n = appState.adminName.toLowerCase();
-    return n.includes('rafi') || n.includes('ahmad rafi');
-}
-
 function openEditQuotaModal() {
-    if (!isUserRafi()) {
+    if (!isSuperAdmin()) {
         showToast('Hanya PIC Ahmad Rafi yang berhak mengubah Jatah Cuti Karyawan!', 'error');
         return;
     }
@@ -144,7 +138,7 @@ function onQuotaMemberSelectChange() {
 
 function handleSaveCustomQuota(e) {
     if (e) e.preventDefault();
-    if (!isUserRafi()) {
+    if (!isSuperAdmin()) {
         showToast('Akses Ditolak! Hanya Ahmad Rafi yang dapat mengubah jatah cuti.', 'error');
         return;
     }
@@ -164,7 +158,7 @@ function handleSaveCustomQuota(e) {
             onCutiMemberChange();
             renderRekapCutiGrid();
         })
-        .catch(() => showToast('Gagal memperbarui jatah cuti.', 'error'));
+        .catch(err => showWriteError(err, 'Gagal memperbarui jatah cuti.'));
 }
 
 function renderRekapCutiGrid() {
@@ -195,12 +189,14 @@ function renderRekapCutiGrid() {
 
 function handleSaveCuti(e) {
     if (e) e.preventDefault();
+    if (!requireLogin('Login dulu untuk mengajukan cuti.')) return;
     if (appState.isAdminLoggedIn && appState.role === 'SPV') {
         showToast('Akun SPV hanya dapat menyetujui atau menolak pengajuan cuti anggota.', 'error');
         return;
     }
 
-    const nama = document.getElementById('cutiNamaAnggota')?.value;
+    // Anggota selalu mengajukan atas nama sendiri (dikunci juga oleh rules di server).
+    const nama = appState.role === 'ANGGOTA' ? appState.adminName : document.getElementById('cutiNamaAnggota')?.value;
     const tglMulai = document.getElementById('cutiTglMulai')?.value;
     const tglSelesai = document.getElementById('cutiTglSelesai')?.value;
     const alasan = document.getElementById('cutiAlasan')?.value;
@@ -238,11 +234,11 @@ function handleSaveCuti(e) {
             showToast('Pengajuan cuti berhasil dikirim. Menunggu ACC SPV.', 'success');
             document.getElementById('formPengajuanCuti')?.reset();
             setDefaultDates();
+            applyMemberLock();
             onCutiMemberChange();
         })
         .catch(err => {
-            console.error('Error pengajuan cuti:', err);
-            showToast('Gagal mengirim pengajuan cuti.', 'error');
+            showWriteError(err, 'Gagal mengirim pengajuan cuti.');
         });
 }
 
@@ -356,7 +352,7 @@ function updateCutiStatus(id, newStatus) {
             'info'
         );
         renderCutiTable();
-    }).catch(() => showToast('Gagal memproses cuti atau menyimpan arsip jadwal.', 'error'));
+    }).catch(err => showWriteError(err, 'Gagal memproses cuti atau menyimpan arsip jadwal.'));
 }
 
 function renderCutiTable() {

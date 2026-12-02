@@ -20,20 +20,22 @@ Ada dua hal lain yang mempengaruhi rencana:
 
 | # | Pertanyaan | Rekomendasi | Keputusan |
 |---|---|---|---|
-| A | Apakah tamu (siapa pun yang punya link) masih boleh **melihat** dashboard, saldo kas, dan daftar yang belum bayar? | **Tidak.** Data keuangan tim saat ini bisa dilihat semua orang di internet. Wajibkan login. | _belum_ |
-| B | Siapa yang mengajukan cuti dan tukar shift? | **Semua 18 anggota dapat akun** dengan peran `ANGGOTA`. Alternatifnya, pengajuan tetap tanpa login, tapi rawan spam dan pengajuan palsu atas nama orang lain. | _belum_ |
-| C | Format login | Tetap pakai **username**. Di belakang layar username diubah jadi email semu (misalnya `rafi@jt-rdf.app`) karena Firebase Auth butuh format email. Tidak perlu email asli. | _belum_ |
+| A | Apakah tamu (siapa pun yang punya link) masih boleh **melihat** dashboard, saldo kas, dan daftar yang belum bayar? | **Tidak.** Data keuangan tim saat ini bisa dilihat semua orang di internet. Wajibkan login. | **Tamu boleh melihat, seperti aturan lama** (2026-12-02). Semua perubahan data, termasuk pengajuan cuti dan tukar shift, wajib login. |
+| B | Siapa yang mengajukan cuti dan tukar shift? | **Semua 18 anggota dapat akun** dengan peran `ANGGOTA`. Alternatifnya, pengajuan tetap tanpa login, tapi rawan spam dan pengajuan palsu atas nama orang lain. | **Anggota dapat akun** (2026-12-02) |
+| C | Format login | Tetap pakai **username**. Di belakang layar username diubah jadi email semu `<username>@kas-database-7a19b.firebaseapp.com` karena Firebase Auth butuh format email. Domain ini milik project sendiri, jadi email reset password tidak bisa sampai ke orang lain. | **Username** (2026-12-02) |
 
 Rencana di bawah ditulis dengan asumsi semua rekomendasi diterima. Kalau keputusan A atau B berbeda, Fase 2 dan 3 perlu disesuaikan.
 
 ## Struktur peran baru
 
-| Peran | Hak akses |
+| Peran | Hak akses (sama dengan aturan lama) |
 |---|---|
-| `ANGGOTA` | Melihat data, mengajukan cuti dan tukar shift atas nama sendiri |
-| `ADMIN` | Semua hak `ANGGOTA`, ditambah mengelola kas, pengeluaran, inventaris, seragam, dan pengaturan |
-| `SPV` | Semua hak `ADMIN`, ditambah menyetujui atau menolak cuti |
-| `SUPERADMIN` | Semua hak `SPV`, ditambah mengelola akun, kuota cuti, dan persetujuan tukar shift. Peran ini menggantikan pengecekan nama "rafi". |
+| `ANGGOTA` | Hak yang dulu dimiliki tamu: melihat semua menu, mengajukan cuti dan tukar shift (sekarang hanya atas nama sendiri), mengganti password sendiri |
+| `ADMIN` | Mengelola kas, pengeluaran, inventaris, seragam, laporan, pengaturan, dan menghapus data. Tidak bisa ACC cuti atau tukar shift |
+| `SPV` | Hak `ADMIN`, ditambah ACC/tolak cuti. Tidak bisa mengajukan cuti |
+| `SUPERADMIN` | Hak `ADMIN`, ditambah kuota cuti, ACC tukar shift, dan kelola akun (dulu: akun bernama "rafi"). Tidak bisa ACC cuti |
+
+Tamu tanpa login tetap bisa melihat semua menu seperti dulu. Perubahan dari aturan lama: pengajuan cuti dan tukar shift wajib login (ANGGOTA hanya atas nama sendiri), dan nama tampilan tidak bisa diganti sendiri karena terkunci ke `/roles`.
 
 Peran disimpan di database pada `/roles/{uid}` dan dibaca oleh Security Rules. Cara ini jalan di paket gratis Firebase (Spark) tanpa Cloud Functions.
 
@@ -48,7 +50,7 @@ Peran disimpan di database pada `/roles/{uid}` dan dibaca oleh Security Rules. C
 ## Fase 1: Siapkan Firebase Auth (±1 jam, di Console)
 
 - [ ] Console → Authentication → aktifkan **Email/Password**.
-- [ ] Buat akun untuk 4 admin/SPV, plus 18 anggota kalau keputusan B diterima, dengan **password baru**.
+- [ ] Buat akun **SUPERADMIN** (`rafi@kas-database-7a19b.firebaseapp.com`) dengan **password baru**. Akun lain dibuat SUPERADMIN dari aplikasi setelah Fase 2.
 - [ ] Isi node `/roles`:
   ```json
   {

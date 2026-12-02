@@ -34,9 +34,13 @@ const MEMBER_SHIFT_OFFSETS = {
 
 // ================= APPLICATION STATE =================
 let appState = {
-    isAdminLoggedIn: false,
-    adminName: null,
-    role: 'GUEST', // 'GUEST', 'ADMIN', 'SPV'
+    // Diisi dari Firebase Auth + /roles/{uid} oleh js/auth.js.
+    isLoggedIn: false,      // login dengan peran apa pun
+    isAdminLoggedIn: false, // login sebagai ADMIN, SPV, atau SUPERADMIN (boleh mengelola data)
+    uid: null,
+    username: null,
+    adminName: null,        // nama dari /roles/{uid}/nama
+    role: 'GUEST',          // 'GUEST', 'ANGGOTA', 'ADMIN', 'SPV', 'SUPERADMIN'
     activeTab: 'dashboard',
     iuranPerBulan: 10000,
     targetMonth: 8,
@@ -51,7 +55,10 @@ let appState = {
     seragamData: null,
     customCutiQuota: {},
     customLogo: null,
-    users: []
+    // Hanya terisi untuk SUPERADMIN (manajemen akun):
+    roles: {},
+    usernames: {},
+    defaultPassword: null
 };
 
 let confirmActionCallback = null;
@@ -76,9 +83,12 @@ const SERAGAM_COLORS = {
     'rose': { bg: 'bg-rose-100', text: 'text-rose-600' }
 };
 
-const DEFAULT_ADMIN_ACCOUNTS = [
-    { names: ['pirda ripiani', 'pirda'], display: 'Pirda Ripiani', password: 'Pirda Upst!@#', role: 'ADMIN' },
-    { names: ['ahmad rafi', 'ahmad rafi al hadad', 'rafi'], display: 'Ahmad Rafi', password: 'Rafi20', role: 'ADMIN' },
-    { names: ['kiki zakiyah afriyani', 'kiki zakyah apriyani', 'kiki zakiyah', 'kiki'], display: 'Kiki Zakiyah Afriyani', password: 'Kiki20', role: 'ADMIN' },
-    { names: ['mida ru\'yati laila', 'mida ruyati laila', 'mida', 'spv mida'], display: 'Mida Ru\'yati Laila (SPV)', password: 'Mida20', role: 'SPV' }
-];
+// ================= AUTH =================
+// Firebase Auth butuh format email. Pengguna cukup mengetik username;
+// aplikasi menambahkan domain ini. Domain milik project sendiri, jadi
+// email reset password tidak mungkin sampai ke pihak lain.
+const AUTH_EMAIL_DOMAIN = 'kas-database-7a19b.firebaseapp.com';
+// Tanpa titik: username dipakai sebagai key di /usernames, dan Firebase melarang titik di key.
+const USERNAME_PATTERN = /^[a-z0-9_-]{3,30}$/;
+const STAFF_ROLES = ['ADMIN', 'SPV', 'SUPERADMIN'];
+const ASSIGNABLE_ROLES = ['ANGGOTA', 'ADMIN', 'SPV'];

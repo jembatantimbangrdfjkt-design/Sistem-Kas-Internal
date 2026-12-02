@@ -60,14 +60,14 @@ function renderLaporan() {
 
 function changeTargetMonth(val) {
     appState.targetMonth = parseInt(val);
-    if(appState.isAdminLoggedIn) database.ref('settings/targetMonth').set(appState.targetMonth);
+    if(appState.isAdminLoggedIn) database.ref('settings/targetMonth').set(appState.targetMonth).catch(err => showWriteError(err, 'Gagal menyimpan bulan target.'));
     renderUnpaidMembers();
     renderLaporan();
 }
 
 function updateIuranSetting(val) {
     appState.iuranPerBulan = parseInt(val);
-    if(appState.isAdminLoggedIn) database.ref('settings/iuranPerBulan').set(appState.iuranPerBulan);
+    if(appState.isAdminLoggedIn) database.ref('settings/iuranPerBulan').set(appState.iuranPerBulan).catch(err => showWriteError(err, 'Gagal menyimpan iuran.'));
     renderUnpaidMembers();
     renderLaporan();
 }
@@ -89,7 +89,7 @@ function handleSaveSaldoAwal(e) {
     database.ref('settings/saldoAwal').set(val).then(() => {
         showToast('Saldo Awal diperbarui', 'success');
         toggleSaldoAwalModal(false);
-    });
+    }).catch(err => showWriteError(err, 'Gagal menyimpan saldo awal.'));
 }
 
 function toggleResetModal(show=true) {
@@ -107,20 +107,7 @@ function executeResetData(mode) {
         ]).then(() => {
             showToast('Semua data kas berhasil dikosongkan', 'success');
             toggleResetModal(false);
-        });
-    } else if (mode === 'demo') {
-        const sampleKas = MASTER_MEMBERS.reduce((acc, m, i) => {
-            acc[`sample_${i}`] = { tanggal: '2026-08-01', nama: m, jumlahBulan: 1, nominalPerBulan: 10000, total: 10000, catatan: 'Iuran Kas Agustus' };
-            return acc;
-        }, {});
-        Promise.all([
-            database.ref('kas').set(sampleKas),
-            database.ref('pengeluaran').remove(),
-            database.ref('settings/saldoAwal').set(50000)
-        ]).then(() => {
-            showToast('Data sampel Agustus berhasil dimuat', 'success');
-            toggleResetModal(false);
-        });
+        }).catch(err => showWriteError(err, 'Gagal mengosongkan data kas.'));
     }
 }
 
@@ -160,7 +147,7 @@ function executeResetUnpaid(mode) {
             database.ref().update(updates).then(() => {
                 showToast('Semua anggota ditandai lunas!', 'success');
                 toggleResetUnpaidModal(false);
-            });
+            }).catch(err => showWriteError(err, 'Gagal menandai lunas.'));
         } else {
             showToast('Semua anggota sudah lunas.', 'info');
             toggleResetUnpaidModal(false);
@@ -175,7 +162,7 @@ function executeResetUnpaid(mode) {
             database.ref().update(updates).then(() => {
                 showToast('Catatan kas bulan target dibersihkan!', 'success');
                 toggleResetUnpaidModal(false);
-            });
+            }).catch(err => showWriteError(err, 'Gagal membersihkan catatan kas.'));
         } else {
             showToast('Tidak ada catatan kas pada bulan terpilih.', 'info');
             toggleResetUnpaidModal(false);

@@ -1,24 +1,46 @@
 // Listener Firebase Realtime Database.
+// Dimulai oleh js/auth.js (juga untuk tamu) dan diulang saat peran berubah.
+
+let activeListeners = [];
+
+function listen(path, onValue) {
+    const ref = database.ref(path);
+    ref.on('value', onValue, err => console.warn(`Tidak bisa membaca /${path}:`, err && err.message));
+    activeListeners.push(ref);
+}
+
+function stopRealtimeListeners() {
+    activeListeners.forEach(ref => ref.off());
+    activeListeners = [];
+}
+
+// Data akun hanya untuk SUPERADMIN; dikosongkan saat peran berganti.
+function clearAccountData() {
+    Object.assign(appState, { roles: {}, usernames: {}, defaultPassword: null });
+}
 
 function startRealtimeListeners() {
-    database.ref('users').on('value', snapshot => {
-        if (snapshot.exists()) {
-            appState.users = snapshot.val();
-            renderStorage();
-        } else {
-            appState.users = DEFAULT_ADMIN_ACCOUNTS;
-            database.ref('users').set(DEFAULT_ADMIN_ACCOUNTS);
-        }
-        if (appState.activeTab === 'profil' && isUserRafi()) renderAccountManagement();
-    });
+    if (isSuperAdmin()) {
+        listen('roles', snapshot => {
+            appState.roles = snapshot.val() || {};
+            if (appState.activeTab === 'profil') renderAccountManagement();
+        });
+        listen('usernames', snapshot => {
+            appState.usernames = snapshot.val() || {};
+        });
+        listen('admin/defaultPassword', snapshot => {
+            appState.defaultPassword = snapshot.val() || null;
+            if (appState.activeTab === 'profil') renderAccountManagement();
+        });
+    }
 
-    database.ref('seragam').on('value', snapshot => {
+    listen('seragam', snapshot => {
         appState.seragamData = snapshot.val() || null;
         renderSeragam();
         renderStorage();
     });
 
-    database.ref('settings').on('value', snapshot => {
+    listen('settings', snapshot => {
         const settings = snapshot.val() || {};
         appState.iuranPerBulan = Number(settings.iuranPerBulan) || 10000;
         appState.saldoAwal = Number(settings.saldoAwal) || 0;
@@ -33,14 +55,14 @@ function startRealtimeListeners() {
         renderLaporan();
     });
 
-    database.ref('customCutiQuota').on('value', snapshot => {
+    listen('customCutiQuota', snapshot => {
         appState.customCutiQuota = snapshot.val() || {};
         renderRekapCutiGrid();
         renderStorage();
         onCutiMemberChange();
     });
 
-    database.ref('kas').on('value', snapshot => {
+    listen('kas', snapshot => {
         const data = snapshot.val() || {};
         appState.kasEntries = Object.entries(data).map(([id, item]) => ({ id, ...item, tanggal: normalizeDateOnly(item.tanggal) }));
         renderDashboard();
@@ -48,7 +70,7 @@ function startRealtimeListeners() {
         renderLaporan();
     });
 
-    database.ref('pengeluaran').on('value', snapshot => {
+    listen('pengeluaran', snapshot => {
         const data = snapshot.val() || {};
         appState.pengeluaranEntries = Object.entries(data).map(([id, item]) => ({ id, ...item, tanggal: normalizeDateOnly(item.tanggal) }));
         renderDashboard();
@@ -56,14 +78,14 @@ function startRealtimeListeners() {
         renderLaporan();
     });
 
-    database.ref('inventaris').on('value', snapshot => {
+    listen('inventaris', snapshot => {
         const data = snapshot.val() || {};
         appState.inventarisEntries = Object.entries(data).map(([id, item]) => normalizeInvItem(id, item));
         renderDashboard();
         renderInventarisTable();
     });
 
-    database.ref('rekap_cuti').on('value', snapshot => {
+    listen('rekap_cuti', snapshot => {
         const data = snapshot.val() || {};
         appState.rekapCutiEntries = [];
         Object.entries(data).forEach(([bulan, records]) => {
@@ -76,7 +98,7 @@ function startRealtimeListeners() {
         if (appState.activeTab === 'jadwal') renderJadwalTable();
     });
 
-    database.ref('jadwal_cuti').on('value', snapshot => {
+    listen('jadwal_cuti', snapshot => {
         const data = snapshot.val() || {};
         appState.jadwalCutiEntries = Object.entries(data).map(([id, item]) => ({
             id,
@@ -91,7 +113,7 @@ function startRealtimeListeners() {
         if (appState.activeTab === 'jadwal') renderJadwalTable();
     });
 
-    database.ref('cuti').on('value', snapshot => {
+    listen('cuti', snapshot => {
         const data = snapshot.val() || {};
         appState.cutiEntries = Object.entries(data).map(([id, item]) => ({
             id,
@@ -105,9 +127,10 @@ function startRealtimeListeners() {
 
         // Migrasi otomatis: salin semua cuti yang sudah ACC ke arsip jadwal.
         // Arsip memakai ID yang sama, tetapi berada di node Firebase terpisah.
+        // Hanya dijalankan oleh Admin/SPV/SUPERADMIN (anggota tidak punya izin tulis).
         const arsipUpdates = {};
         appState.cutiEntries
-            .filter(item => item.status === 'APPROVED' && item.nama && item.tglMulai && item.tglSelesai)
+            .filter(item => appState.isAdminLoggedIn && item.status === 'APPROVED' && item.nama && item.tglMulai && item.tglSelesai)
             .forEach(item => {
                 arsipUpdates[item.id] = {
                     nama: item.nama,
@@ -129,7 +152,7 @@ function startRealtimeListeners() {
         if(appState.activeTab === 'jadwal') renderJadwalTable();
     });
 
-    database.ref('tukar_shift').on('value', snapshot => {
+    listen('tukar_shift', snapshot => {
         const data = snapshot.val() || {};
         appState.tukarShiftEntries = Object.entries(data).map(([id, item]) => ({
             id,

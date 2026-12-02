@@ -22,6 +22,16 @@ function showToast(msg, type = 'info') {
     setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 3000);
 }
 
+function isPermissionDenied(err) {
+    return !!err && (err.code === 'PERMISSION_DENIED' || /permission[_ ]denied/i.test(err.message || ''));
+}
+
+// Pesan gagal simpan. Sejak Security Rules aktif, server bisa menolak penulisan.
+function showWriteError(err, fallback) {
+    console.error(err);
+    showToast(isPermissionDenied(err) ? 'Akses ditolak oleh server. Akun Anda tidak punya izin untuk tindakan ini.' : fallback, 'error');
+}
+
 function todayStr() {
     const n = new Date();
     return [n.getFullYear(), String(n.getMonth() + 1).padStart(2, '0'), String(n.getDate()).padStart(2, '0')].join('-');

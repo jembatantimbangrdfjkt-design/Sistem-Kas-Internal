@@ -1,179 +1,477 @@
 // Login, logout, profil, dan manajemen akun.
+//
+// Login memakai Firebase Auth. Peran (ANGGOTA/ADMIN/SPV/SUPERADMIN) dan nama
+// dibaca dari /roles/{uid}. Pengecekan di sini hanya mengatur tampilan;
+// pembatasan akses yang sebenarnya ada di database.rules.json.
+//
+// Struktur data akun:
+//   /roles/{uid}          { role, nama, username, active, mustChangePassword }
+//   /usernames/{username} { uid, email }   -> akun login yang aktif untuk username itu
+//   /admin/defaultPassword                 -> hanya bisa dibaca SUPERADMIN
+//
+// Reset password: paket gratis Firebase tidak mengizinkan aplikasi mengganti
+// password orang lain. Jadi reset = buat akun login baru (username sama,
+// password default), pindahkan role ke akun baru, lalu arahkan /usernames ke
+// akun baru. Data kas/cuti tidak terpengaruh karena terikat ke nama, bukan uid.
 
-function findAdminAccount(username, password) {
-    const u = String(username).trim().toLowerCase();
-    const users = Array.isArray(appState.users) ? appState.users : Object.values(appState.users);
-    return users.find(a => {
-        if (!a || a.active === false) return false;
-        const names = Array.isArray(a.names) ? a.names : [];
-        return names.some(name => u === String(name).toLowerCase().trim()) && a.password === password;
-    }) || null;
+let ownRoleRef = null;
+let listenersForRole = null;     // peran yang listener datanya sedang berjalan
+let lastLoginPassword = null;    // dipakai sekali untuk menolak "ganti ke password yang sama"
+
+function usernameToEmail(username) {
+    return `${String(username).trim().toLowerCase()}@${AUTH_EMAIL_DOMAIN}`;
 }
 
-function getManagedUserEntries() {
-    const raw = appState.users || [];
-    if (Array.isArray(raw)) return raw.map((account, index) => ({ key: String(index), account }));
-    return Object.entries(raw).map(([key, account]) => ({ key, account }));
+// Email unik untuk akun pengganti saat reset. Tanda "+" tidak boleh ada di
+// username, jadi tidak mungkin bentrok dengan username lain.
+function freshEmailFor(username) {
+    return `${String(username).trim().toLowerCase()}+${Date.now().toString(36)}@${AUTH_EMAIL_DOMAIN}`;
 }
 
-function renderAccountManagement() {
-    const tbody = document.getElementById('accountManagementBody');
-    if (!tbody || !isUserRafi() || !appState.isAdminLoggedIn) return;
-    const entries = getManagedUserEntries().filter(x => x.account);
-    if (!entries.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada akun.</td></tr>';
-        return;
+function emailToUsername(email) {
+    const e = String(email || '');
+    const suffix = '@' + AUTH_EMAIL_DOMAIN;
+    return e.endsWith(suffix) ? e.slice(0, -suffix.length).split('+')[0] : e;
+}
+
+function isSuperAdmin() {
+    return appState.isAdminLoggedIn && appState.role === 'SUPERADMIN';
+}
+
+function authErrorMessage(err) {
+    switch (err && err.code) {
+        case 'auth/invalid-credential':
+        case 'auth/invalid-login-credentials':
+        case 'auth/wrong-password':
+        case 'auth/user-not-found':
+        case 'auth/invalid-email':
+            return 'Username atau password salah.';
+        case 'auth/user-disabled': return 'Akun ini diblokir. Hubungi SUPERADMIN.';
+        case 'auth/too-many-requests': return 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.';
+        case 'auth/network-request-failed': return 'Tidak ada koneksi internet.';
+        case 'auth/email-already-in-use': return 'Username sudah dipakai akun lain.';
+        case 'auth/weak-password': return 'Password terlalu lemah (minimal 6 karakter).';
+        case 'auth/requires-recent-login': return 'Sesi sudah terlalu lama. Silakan login lagi, lalu ulangi.';
+        default: return isPermissionDenied(err) ? 'Akses ditolak oleh server.' : 'Terjadi kesalahan. Coba lagi.';
     }
-    tbody.innerHTML = entries.map(({ key, account }) => {
-        const display = esc(account.display || 'Tanpa nama');
-        const aliases = Array.isArray(account.names) ? account.names : [];
-        const username = esc(aliases[0] || '-');
-        const role = esc(account.role || 'ADMIN');
-        const active = account.active !== false;
-        const isSelf = String(account.display || '').toLowerCase().includes('ahmad rafi');
-        const status = active
-            ? '<span class="px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold">Aktif</span>'
-            : '<span class="px-2 py-1 rounded-full bg-slate-200 text-slate-600 font-bold">Nonaktif</span>';
-        let actions = '<span class="text-slate-400">Akun utama</span>';
-        if (!isSelf) {
-            actions = active
-                ? `<button onclick="setManagedAccountActive('${esc(key)}', false)" class="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-800 font-bold hover:bg-amber-200">Nonaktifkan</button>`
-                : `<button onclick="setManagedAccountActive('${esc(key)}', true)" class="px-2.5 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 font-bold hover:bg-emerald-200">Aktifkan</button>`;
-            actions += ` <button onclick="deleteManagedAccount('${esc(key)}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-700 font-bold hover:bg-rose-200">Hapus</button>`;
-        }
-        return `<tr><td class="p-3 font-semibold">${display}</td><td class="p-3">${username}</td><td class="p-3">${role}</td><td class="p-3">${status}</td><td class="p-3 text-center whitespace-nowrap">${actions}</td></tr>`;
-    }).join('');
 }
 
-function handleCreateAccount(e) {
-    if (e) e.preventDefault();
-    if (!isUserRafi()) { showToast('Hanya Ahmad Rafi yang dapat membuat akun.', 'error'); return; }
-    const display = document.getElementById('newAccountDisplay').value.trim();
-    const username = document.getElementById('newAccountUsername').value.trim().toLowerCase();
-    const password = document.getElementById('newAccountPassword').value;
-    const role = document.getElementById('newAccountRole').value;
-    if (!display || !username || password.length < 6) { showToast('Lengkapi data akun. Password minimal 6 karakter.', 'error'); return; }
-    const all = getManagedUserEntries();
-    const duplicate = all.some(({account}) => {
-        if (!account) return false;
-        const names = Array.isArray(account.names) ? account.names : [];
-        return names.some(n => String(n).toLowerCase() === username) || String(account.display || '').toLowerCase() === display.toLowerCase();
+// ================= SESI =================
+
+function initAuth() {
+    auth.onAuthStateChanged(user => {
+        if (ownRoleRef) { ownRoleRef.off(); ownRoleRef = null; }
+        if (!user) { applySession(null, null); return; }
+
+        // Pantau role sendiri: kalau SUPERADMIN menonaktifkan, mereset, atau
+        // mengubah peran akun ini, perubahannya langsung berlaku.
+        ownRoleRef = database.ref(`roles/${user.uid}`);
+        ownRoleRef.on('value', snap => {
+            const r = snap.val();
+            if (!r || r.active !== true || !r.role) {
+                showToast(r
+                    ? 'Akun Anda dinonaktifkan. Hubungi SUPERADMIN.'
+                    : 'Akun ini tidak punya akses (mungkin password baru saja direset). Silakan login ulang.', 'error');
+                auth.signOut();
+                return;
+            }
+            applySession(user, r);
+        }, err => {
+            console.error('Gagal membaca role:', err);
+            showToast('Gagal memuat hak akses akun.', 'error');
+            auth.signOut();
+        });
     });
-    if (duplicate) { showToast('Username atau nama tampilan sudah digunakan.', 'error'); return; }
-    const newAccount = { names: [username, display.toLowerCase()], display, password, role, active: true, createdAt: new Date().toISOString(), createdBy: appState.adminName };
-    database.ref('users').push(newAccount).then(() => {
-        document.getElementById('formCreateAccount').reset();
-        showToast(`Akun ${display} berhasil dibuat.`, 'success');
-        renderAccountManagement();
-    }).catch(err => { console.error(err); showToast('Gagal membuat akun. Periksa koneksi dan izin Firebase.', 'error'); });
 }
 
-function setManagedAccountActive(key, active) {
-    if (!isUserRafi()) { showToast('Akses ditolak. Hanya Ahmad Rafi.', 'error'); return; }
-    const entry = getManagedUserEntries().find(x => x.key === String(key));
-    if (!entry || String(entry.account.display || '').toLowerCase().includes('ahmad rafi')) {
-        showToast('Akun utama Ahmad Rafi tidak dapat dinonaktifkan.', 'error'); return;
-    }
-    const action = active ? 'mengaktifkan' : 'menonaktifkan';
-    if (!confirm(`Yakin ${action} akun ${entry.account.display || 'ini'}?`)) return;
-    database.ref(`users/${key}`).update({ active: !!active }).then(() => {
-        showToast(`Akun berhasil ${active ? 'diaktifkan' : 'dinonaktifkan'}.`, 'success');
-        renderAccountManagement();
-    }).catch(err => { console.error(err); showToast('Gagal mengubah status akun.', 'error'); });
-}
+function applySession(user, roleData) {
+    const wasLoggedIn = appState.isLoggedIn;
 
-function deleteManagedAccount(key) {
-    if (!isUserRafi()) { showToast('Akses ditolak. Hanya Ahmad Rafi.', 'error'); return; }
-    const entry = getManagedUserEntries().find(x => x.key === String(key));
-    if (!entry || String(entry.account.display || '').toLowerCase().includes('ahmad rafi')) {
-        showToast('Akun utama Ahmad Rafi tidak dapat dihapus.', 'error'); return;
-    }
-    if (!confirm(`Hapus akun ${entry.account.display || 'ini'} secara permanen? Tindakan ini tidak dapat dibatalkan.`)) return;
-    database.ref(`users/${key}`).remove().then(() => {
-        showToast('Akun berhasil dihapus.', 'success');
-        renderAccountManagement();
-    }).catch(err => { console.error(err); showToast('Gagal menghapus akun.', 'error'); });
-}
-
-function toggleAuthModal() {
-    const modal = document.getElementById('authModal');
-    if (!modal) return;
-    if (appState.isAdminLoggedIn) {
-        appState.isAdminLoggedIn = false;
+    if (user) {
+        appState.isLoggedIn = true;
+        appState.uid = user.uid;
+        appState.username = roleData.username || emailToUsername(user.email);
+        appState.adminName = roleData.nama || appState.username;
+        appState.role = roleData.role;
+        appState.isAdminLoggedIn = STAFF_ROLES.includes(roleData.role);
+    } else {
+        appState.isLoggedIn = false;
+        appState.uid = null;
+        appState.username = null;
         appState.adminName = null;
         appState.role = 'GUEST';
-        updateUIState();
-        showToast('Anda telah logout dari mode Admin/SPV.', 'info');
-        if(appState.activeTab === 'profil') switchTab('dashboard');
-    } else {
-        modal.classList.toggle('hidden');
+        appState.isAdminLoggedIn = false;
+        lastLoginPassword = null;
     }
+
+    // Akun dengan password default harus ganti password dulu sebelum bisa mengubah data.
+    const mustChange = !!user && roleData.mustChangePassword === true;
+
+    // Data dibaca untuk semua orang, termasuk tamu (aturan lama: tamu boleh melihat).
+    // Listener diulang saat peran berubah karena SUPERADMIN butuh listener tambahan.
+    if (listenersForRole !== appState.role) {
+        stopRealtimeListeners();
+        clearAccountData();
+        startRealtimeListeners();
+        listenersForRole = appState.role;
+    }
+
+    if (user) setAuthModal(false);
+    setForcePasswordModal(mustChange);
+    if (!user && appState.activeTab === 'profil') switchTab('dashboard');
+    updateUIState();
+    applyMemberLock();
+    if (user && !wasLoggedIn && !mustChange) showToast(`Login berhasil. Selamat datang ${appState.adminName}`, 'success');
+}
+
+function requireLogin(message) {
+    if (appState.isLoggedIn) return true;
+    showToast(message || 'Silakan login terlebih dahulu.', 'info');
+    setAuthModal(true);
+    return false;
+}
+
+function setAuthModal(show) {
+    document.getElementById('authModal')?.classList.toggle('hidden', !show);
+    if (show) setTimeout(() => document.getElementById('loginUsername')?.focus(), 50);
+}
+
+function setForcePasswordModal(show) {
+    const modal = document.getElementById('forcePasswordModal');
+    if (!modal) return;
+    const wasHidden = modal.classList.contains('hidden');
+    modal.classList.toggle('hidden', !show);
+    if (show && wasHidden) {
+        document.getElementById('formForcePassword')?.reset();
+        setTxt('forcePasswordName', appState.adminName || '');
+        setTimeout(() => document.getElementById('forceNewPass')?.focus(), 50);
+    }
+}
+
+function logout() {
+    auth.signOut()
+        .then(() => showToast('Anda telah logout.', 'info'))
+        .catch(() => showToast('Gagal logout. Coba lagi.', 'error'));
+}
+
+// Tombol di sidebar: login kalau belum, logout kalau sudah.
+function toggleAuthModal() {
+    if (appState.isLoggedIn) logout();
+    else setAuthModal(true);
+}
+
+// Tombol "Login Admin" di halaman yang khusus admin.
+function promptAdminLogin() {
+    if (!appState.isLoggedIn) return setAuthModal(true);
+    if (confirm('Fitur ini khusus Admin. Keluar dari akun ini lalu login dengan akun Admin?')) logout();
+}
+
+// Cari email akun login yang aktif untuk username ini. Akun yang dibuat
+// langsung di Console (mis. SUPERADMIN pertama) tidak punya entri, jadi
+// dipakai email standar username@domain.
+function resolveLoginEmail(username) {
+    return database.ref(`usernames/${username}`).get()
+        .then(snap => (snap.val() && snap.val().email) || usernameToEmail(username))
+        .catch(() => usernameToEmail(username));
 }
 
 function handleLogin(e) {
     if (e) e.preventDefault();
-    const u = document.getElementById('loginUsername').value.trim();
-    const p = document.getElementById('loginPassword').value.trim();
+    const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+    const password = document.getElementById('loginPassword').value;
+    if (!username || !password) return showToast('Isi username dan password.', 'error');
+    if (!USERNAME_PATTERN.test(username)) return showToast('Username atau password salah.', 'error');
 
-    const acc = findAdminAccount(u, p);
-    if (acc) {
-        appState.adminName = acc.display;
-        appState.role = acc.role;
-        appState.isAdminLoggedIn = true;
-        document.getElementById('authModal').classList.add('hidden');
-        updateUIState();
-        showToast(`Login Berhasil! Selamat datang ${acc.display}`, 'success');
-    } else {
-        showToast('Username atau Password salah!', 'error');
-    }
+    const btn = document.getElementById('loginSubmitBtn');
+    if (btn) btn.disabled = true;
+    lastLoginPassword = password;
+    resolveLoginEmail(username)
+        .then(email => auth.signInWithEmailAndPassword(email, password))
+        .then(() => { document.getElementById('loginPassword').value = ''; })
+        .catch(err => { lastLoginPassword = null; showToast(authErrorMessage(err), 'error'); })
+        .finally(() => { if (btn) btn.disabled = false; });
 }
 
-function handleUpdateProfile(e) {
-    if(e) e.preventDefault();
-    if(!appState.isAdminLoggedIn) return;
+// Layar wajib ganti password (akun baru / habis direset).
+function handleForcePasswordChange(e) {
+    if (e) e.preventDefault();
+    const user = auth.currentUser;
+    if (!user) return;
+    const newPass = document.getElementById('forceNewPass').value;
+    const confPass = document.getElementById('forceConfPass').value;
 
-    const newName = document.getElementById('profNewName').value.trim();
+    if (newPass.length < 6) return showToast('Password baru minimal 6 karakter.', 'error');
+    if (newPass !== confPass) return showToast('Password baru tidak cocok dengan konfirmasi!', 'error');
+    if (lastLoginPassword && newPass === lastLoginPassword) return showToast('Password baru harus berbeda dari password default.', 'error');
+
+    const btn = document.getElementById('forcePasswordBtn');
+    if (btn) btn.disabled = true;
+    user.updatePassword(newPass)
+        .then(() => database.ref(`roles/${user.uid}/mustChangePassword`).set(false))
+        .then(() => {
+            lastLoginPassword = null;
+            showToast('Password berhasil diganti. Selamat datang!', 'success');
+            // Listener role sendiri akan menutup layar ini dan memuat data.
+        })
+        .catch(err => {
+            if (err && err.code === 'auth/requires-recent-login') {
+                showToast('Sesi sudah terlalu lama. Silakan login lagi dengan password default.', 'error');
+                auth.signOut();
+                return;
+            }
+            showToast(authErrorMessage(err), 'error');
+        })
+        .finally(() => { if (btn) btn.disabled = false; });
+}
+
+// Anggota hanya boleh mengajukan cuti / tukar shift atas nama sendiri.
+// Rules di server juga menolak pengajuan atas nama orang lain.
+function applyMemberLock() {
+    const lock = appState.role === 'ANGGOTA';
+    const ownName = MASTER_MEMBERS.includes(appState.adminName) ? appState.adminName : '';
+    ['cutiNamaAnggota', 'tsPemohon'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (lock) el.value = ownName;
+        el.disabled = lock;
+        el.classList.toggle('bg-slate-100', lock);
+    });
+    if (lock) onCutiMemberChange();
+}
+
+// ================= PROFIL =================
+
+function handleUpdateProfile(e) {
+    if (e) e.preventDefault();
+    const user = auth.currentUser;
+    if (!user) return;
+
+    const oldPass = document.getElementById('profOldPass').value;
     const newPass = document.getElementById('profNewPass').value;
     const confPass = document.getElementById('profConfPass').value;
 
-    if(newPass !== confPass) {
-        showToast('Password baru tidak cocok dengan konfirmasi!', 'error');
+    if (newPass.length < 6) return showToast('Password baru minimal 6 karakter.', 'error');
+    if (newPass !== confPass) return showToast('Password baru tidak cocok dengan konfirmasi!', 'error');
+    if (newPass === oldPass) return showToast('Password baru harus berbeda dari password lama.', 'error');
+
+    const cred = firebase.auth.EmailAuthProvider.credential(user.email, oldPass);
+    user.reauthenticateWithCredential(cred)
+        .then(() => user.updatePassword(newPass))
+        .then(() => {
+            showToast('Password berhasil diubah.', 'success');
+            document.getElementById('formProfile').reset();
+        })
+        .catch(err => {
+            const wrongOld = ['auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password'].includes(err.code);
+            showToast(wrongOld ? 'Password lama salah.' : authErrorMessage(err), 'error');
+        });
+}
+
+// ================= MANAJEMEN AKUN (SUPERADMIN) =================
+
+function renderAccountManagement() {
+    const defaultInput = document.getElementById('defaultPasswordInput');
+    if (defaultInput && document.activeElement !== defaultInput) defaultInput.value = appState.defaultPassword || '';
+    setTxt('defaultPasswordStatus', appState.defaultPassword ? 'Sudah diatur' : 'Belum diatur: akun baru belum bisa dibuat');
+
+    const tbody = document.getElementById('accountManagementBody');
+    if (!tbody || !isSuperAdmin()) return;
+    renderNewAccountMemberOptions();
+    const entries = Object.entries(appState.roles || {})
+        .filter(([, r]) => r)
+        .sort(([, a], [, b]) => String(a.nama || '').localeCompare(String(b.nama || '')));
+    if (!entries.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada akun.</td></tr>';
         return;
     }
-
-    database.ref('users').once('value', snapshot => {
-        const users = snapshot.val();
-        let userKey = null;
-        for(let key in users) {
-            if(users[key].display === appState.adminName) {
-                userKey = key;
-                break;
-            }
+    tbody.innerHTML = entries.map(([uid, r]) => {
+        const isSelf = uid === appState.uid;
+        const username = esc(r.username || (isSelf ? appState.username : '') || '-');
+        const active = r.active === true;
+        let status = active
+            ? '<span class="px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold">Aktif</span>'
+            : '<span class="px-2 py-1 rounded-full bg-slate-200 text-slate-600 font-bold">Nonaktif</span>';
+        if (r.mustChangePassword === true) {
+            status += ' <span class="px-2 py-1 rounded-full bg-amber-100 text-amber-800 font-bold" title="Masih memakai password default">Belum ganti password</span>';
         }
-
-        if(userKey) {
-            let updates = {
-                password: newPass
-            };
-
-            if(newName !== "") {
-                updates.display = newName;
-                let existingNames = Array.isArray(users[userKey].names) ? users[userKey].names : [];
-                if(!existingNames.includes(newName.toLowerCase())) {
-                    existingNames.push(newName.toLowerCase());
-                    updates.names = existingNames;
-                }
+        let actions = '<span class="text-slate-400">Akun Anda</span>';
+        if (!isSelf) {
+            const id = esc(uid);
+            actions = active
+                ? `<button onclick="setManagedAccountActive('${id}', false)" class="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-800 font-bold hover:bg-amber-200">Nonaktifkan</button>`
+                : `<button onclick="setManagedAccountActive('${id}', true)" class="px-2.5 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 font-bold hover:bg-emerald-200">Aktifkan</button>`;
+            if (r.username) {
+                actions += ` <button onclick="resetManagedAccountPassword('${id}')" class="px-2.5 py-1.5 rounded-lg bg-blue-100 text-blue-700 font-bold hover:bg-blue-200">Reset Password</button>`;
             }
-
-            database.ref(`users/${userKey}`).update(updates).then(() => {
-                showToast('Profil berhasil diubah! Silakan login ulang.', 'success');
-                document.getElementById('formProfile').reset();
-                toggleAuthModal(); 
-            }).catch(err => {
-                showToast('Gagal mengubah profil.', 'error');
-            });
-        } else {
-            showToast('Gagal menemukan akun Anda di database.', 'error');
+            actions += ` <button onclick="deleteManagedAccount('${id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-700 font-bold hover:bg-rose-200">Hapus</button>`;
         }
+        return `<tr><td class="p-3 font-semibold">${esc(r.nama || 'Tanpa nama')}</td><td class="p-3">${username}</td><td class="p-3">${esc(r.role || '-')}</td><td class="p-3 whitespace-nowrap">${status}</td><td class="p-3 text-center whitespace-nowrap">${actions}</td></tr>`;
+    }).join('');
+}
+
+const OTHER_NAME = '__lainnya__';
+
+// Dropdown nama untuk akun baru: daftar anggota (nama harus sama persis
+// dengan data lama supaya riwayat cuti/kas tersambung), plus "Lainnya" untuk
+// Admin/SPV yang bukan anggota. Anggota yang sudah punya akun tidak bisa dipilih.
+function renderNewAccountMemberOptions() {
+    const select = document.getElementById('newAccountMember');
+    if (!select) return;
+    const current = select.value;
+    const taken = new Set(Object.values(appState.roles || {}).filter(Boolean).map(r => r.nama));
+    select.innerHTML = '<option value="">-- Pilih Nama --</option>' +
+        MASTER_MEMBERS.slice().sort().map(m => {
+            const has = taken.has(m);
+            return `<option value="${esc(m)}"${has ? ' disabled' : ''}>${esc(m)}${has ? ' (sudah punya akun)' : ''}</option>`;
+        }).join('') +
+        `<option value="${OTHER_NAME}">Lainnya (bukan anggota, mis. SPV)</option>`;
+    if (current && [...select.options].some(o => o.value === current && !o.disabled)) select.value = current;
+    onNewAccountMemberChange();
+}
+
+function onNewAccountMemberChange() {
+    const isOther = document.getElementById('newAccountMember')?.value === OTHER_NAME;
+    const other = document.getElementById('newAccountOtherName');
+    if (!other) return;
+    other.classList.toggle('hidden', !isOther);
+    other.required = isOther;
+}
+
+function handleSaveDefaultPassword(e) {
+    if (e) e.preventDefault();
+    if (!isSuperAdmin()) return showToast('Hanya SUPERADMIN.', 'error');
+    const value = document.getElementById('defaultPasswordInput').value;
+    if (value.length < 6) return showToast('Password default minimal 6 karakter.', 'error');
+    database.ref('admin/defaultPassword').set(value)
+        .then(() => showToast('Password default disimpan. Berlaku untuk akun baru dan reset berikutnya.', 'success'))
+        .catch(err => showWriteError(err, 'Gagal menyimpan password default.'));
+}
+
+function toggleDefaultPasswordVisible() {
+    const input = document.getElementById('defaultPasswordInput');
+    if (input) input.type = input.type === 'password' ? 'text' : 'password';
+}
+
+// Buat akun login baru dengan password default lewat instance kedua,
+// supaya SUPERADMIN tidak ter-logout. Mengembalikan { uid, email }.
+function createLoginAccount(username, preferFresh) {
+    const secondary = getSecondaryAuth();
+    const password = appState.defaultPassword;
+    const attempt = email => secondary.createUserWithEmailAndPassword(email, password)
+        .then(cred => secondary.signOut().then(() => ({ uid: cred.user.uid, email })));
+    if (preferFresh) return attempt(freshEmailFor(username));
+    // Username yang dulu pernah dipakai lalu dihapus masih tercatat di Auth;
+    // dalam kasus itu pakai email pengganti.
+    return attempt(usernameToEmail(username)).catch(err => {
+        if (err && err.code === 'auth/email-already-in-use') return attempt(freshEmailFor(username));
+        throw err;
     });
+}
+
+function handleCreateAccount(e) {
+    if (e) e.preventDefault();
+    if (!isSuperAdmin()) return showToast('Hanya SUPERADMIN yang dapat membuat akun.', 'error');
+    if (!appState.defaultPassword) return showToast('Atur password default dulu (di atas form ini).', 'error');
+
+    const picked = document.getElementById('newAccountMember').value;
+    const isOther = picked === OTHER_NAME;
+    const nama = isOther ? document.getElementById('newAccountOtherName').value.trim() : picked;
+    const username = document.getElementById('newAccountUsername').value.trim().toLowerCase();
+    const role = document.getElementById('newAccountRole').value;
+
+    if (!nama) return showToast(isOther ? 'Isi nama lengkap.' : 'Pilih nama.', 'error');
+    if (!USERNAME_PATTERN.test(username)) return showToast('Username 3–30 karakter: huruf kecil, angka, strip, atau garis bawah. Tanpa spasi dan titik.', 'error');
+    if (!ASSIGNABLE_ROLES.includes(role)) return showToast('Hak akses tidak valid.', 'error');
+    if (role === 'ANGGOTA' && !MASTER_MEMBERS.includes(nama)) {
+        return showToast('Akun ANGGOTA harus memakai nama dari daftar anggota.', 'error');
+    }
+    if (isOther && MASTER_MEMBERS.includes(nama)) {
+        return showToast(`${nama} ada di daftar anggota. Pilih namanya langsung dari daftar.`, 'error');
+    }
+    const roles = Object.values(appState.roles || {});
+    if ((appState.usernames || {})[username] || roles.some(r => r && r.username === username) || username === appState.username) {
+        return showToast('Username sudah dipakai.', 'error');
+    }
+    if (roles.some(r => r && r.nama === nama)) {
+        return showToast(`${nama} sudah punya akun.`, 'error');
+    }
+
+    const btn = document.getElementById('createAccountBtn');
+    if (btn) btn.disabled = true;
+    let created = null;
+
+    createLoginAccount(username, false)
+        .then(acc => {
+            created = acc;
+            return database.ref().update({
+                [`roles/${acc.uid}`]: {
+                    role, nama, username, active: true, mustChangePassword: true,
+                    createdAt: new Date().toISOString(),
+                    createdBy: appState.adminName
+                },
+                [`usernames/${username}`]: { uid: acc.uid, email: acc.email }
+            });
+        })
+        .then(() => {
+            document.getElementById('formCreateAccount').reset();
+            onNewAccountMemberChange();
+            showToast(`Akun ${nama} dibuat. Login: "${username}" + password default, lalu wajib ganti password.`, 'success');
+        })
+        .catch(err => {
+            console.error(err);
+            showToast(created
+                ? 'Akun login sudah dibuat, tapi hak akses gagal disimpan. Coba buat lagi dengan username yang sama.'
+                : authErrorMessage(err), 'error');
+        })
+        .finally(() => { if (btn) btn.disabled = false; });
+}
+
+function resetManagedAccountPassword(uid) {
+    if (!isSuperAdmin()) return showToast('Akses ditolak. Hanya SUPERADMIN.', 'error');
+    const r = (appState.roles || {})[uid];
+    if (!r || uid === appState.uid) return showToast('Password akun Anda sendiri diganti lewat form Pengaturan Profil.', 'error');
+    if (!r.username) return showToast('Akun ini dibuat lewat Console dan tidak punya username di aplikasi.', 'error');
+    if (!appState.defaultPassword) return showToast('Atur password default dulu.', 'error');
+    if (!confirm(`Reset password ${r.nama} (${r.username}) ke password default?\n\nSaat login berikutnya ${r.nama} wajib mengganti password. Kalau sedang login, ${r.nama} akan langsung ter-logout.`)) return;
+
+    let created = null;
+    createLoginAccount(r.username, true)
+        .then(acc => {
+            created = acc;
+            const { resetAt, resetBy, ...rest } = r;
+            return database.ref().update({
+                [`roles/${acc.uid}`]: { ...rest, mustChangePassword: true, resetAt: new Date().toISOString(), resetBy: appState.adminName },
+                [`roles/${uid}`]: null,
+                [`usernames/${r.username}`]: { uid: acc.uid, email: acc.email }
+            });
+        })
+        .then(() => showToast(`Password ${r.nama} direset ke password default.`, 'success'))
+        .catch(err => {
+            console.error(err);
+            showToast(created ? 'Reset gagal disimpan. Coba lagi.' : authErrorMessage(err), 'error');
+        });
+}
+
+function setManagedAccountActive(uid, active) {
+    if (!isSuperAdmin()) return showToast('Akses ditolak. Hanya SUPERADMIN.', 'error');
+    const r = (appState.roles || {})[uid];
+    if (!r || uid === appState.uid) return showToast('Akun Anda sendiri tidak dapat dinonaktifkan.', 'error');
+    const action = active ? 'mengaktifkan' : 'menonaktifkan';
+    if (!confirm(`Yakin ${action} akun ${r.nama || 'ini'}?`)) return;
+    database.ref(`roles/${uid}/active`).set(!!active)
+        .then(() => showToast(`Akun berhasil ${active ? 'diaktifkan' : 'dinonaktifkan'}.`, 'success'))
+        .catch(err => showWriteError(err, 'Gagal mengubah status akun.'));
+}
+
+function deleteManagedAccount(uid) {
+    if (!isSuperAdmin()) return showToast('Akses ditolak. Hanya SUPERADMIN.', 'error');
+    const r = (appState.roles || {})[uid];
+    if (!r || uid === appState.uid) return showToast('Akun Anda sendiri tidak dapat dihapus.', 'error');
+    if (!confirm(`Hapus akun ${r.nama || 'ini'}?\n\nAkun tidak bisa dipakai lagi. Kalau hanya sementara, pakai "Nonaktifkan" saja.`)) return;
+    const updates = { [`roles/${uid}`]: null };
+    const mapped = r.username && (appState.usernames || {})[r.username];
+    if (mapped && mapped.uid === uid) updates[`usernames/${r.username}`] = null; // username bisa dipakai lagi
+    database.ref().update(updates)
+        .then(() => showToast('Akun dihapus.', 'success'))
+        .catch(err => showWriteError(err, 'Gagal menghapus akun.'));
 }

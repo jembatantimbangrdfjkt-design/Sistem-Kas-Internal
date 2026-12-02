@@ -2,8 +2,10 @@
 
 function handleSaveTukarShift(e) {
     if (e) e.preventDefault();
+    if (!requireLogin('Login dulu untuk mengajukan tukar shift.')) return;
 
-    const pemohon = document.getElementById('tsPemohon')?.value;
+    // Anggota selalu mengajukan atas nama sendiri (dikunci juga oleh rules di server).
+    const pemohon = appState.role === 'ANGGOTA' ? appState.adminName : document.getElementById('tsPemohon')?.value;
     const tglShiftPemohon = document.getElementById('tsTglPemohon')?.value;
     const pengganti = document.getElementById('tsPengganti')?.value;
     const tglShiftPengganti = document.getElementById('tsTglPengganti')?.value || '-';
@@ -34,15 +36,15 @@ function handleSaveTukarShift(e) {
             showToast('Pengajuan tukar shift berhasil dikirim. Menunggu ACC PIC.', 'success');
             document.getElementById('formTukarShift')?.reset();
             document.getElementById('tsTglPemohon').value = todayStr();
+            applyMemberLock();
         })
         .catch(err => {
-            console.error('Error pengajuan tukar shift:', err);
-            showToast('Gagal mengirim pengajuan.', 'error');
+            showWriteError(err, 'Gagal mengirim pengajuan.');
         });
 }
 
 function updateTukarShiftStatus(id, newStatus) {
-    const canApprove = appState.isAdminLoggedIn && isUserRafi();
+    const canApprove = isSuperAdmin();
     if (!canApprove) {
         showToast('Hanya PIC Ahmad Rafi yang berhak memproses tukar shift!', 'error');
         if(!appState.isAdminLoggedIn) toggleAuthModal();
@@ -56,7 +58,7 @@ function updateTukarShiftStatus(id, newStatus) {
         tglProses: todayStr()
     }).then(() => {
         showToast(`Tukar Shift berhasil ${newStatus === 'APPROVED' ? 'DISETUJUI' : 'DITOLAK'}`, newStatus === 'APPROVED' ? 'success' : 'info');
-    }).catch(() => showToast('Gagal memproses status tukar shift.', 'error'));
+    }).catch(err => showWriteError(err, 'Gagal memproses status tukar shift.'));
 }
 
 function renderTukarShiftTable() {
@@ -71,7 +73,7 @@ function renderTukarShiftTable() {
         return;
     }
 
-    const isApprover = appState.isAdminLoggedIn && isUserRafi();
+    const isApprover = isSuperAdmin();
 
     tbody.innerHTML = sorted.map(item => {
         let badgeClass = "bg-orange-100 text-orange-800 border-orange-200";

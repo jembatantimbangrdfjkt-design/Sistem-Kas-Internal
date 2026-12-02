@@ -91,12 +91,12 @@ function renderProfileTab() {
     const notice = document.getElementById('profilAuthNotice');
     const box = document.getElementById('profilSettingsBox');
     const accountBox = document.getElementById('accountManagementBox');
-    if(appState.isAdminLoggedIn) {
+    if(appState.isLoggedIn) {
         notice.classList.add('hidden');
         box.classList.remove('hidden');
-        document.getElementById('profCurrentName').value = appState.adminName;
         document.getElementById('formProfile').reset();
-        if (isUserRafi()) {
+        document.getElementById('profCurrentName').value = `${appState.adminName} (${appState.username} · ${appState.role})`;
+        if (isSuperAdmin()) {
             accountBox?.classList.remove('hidden');
             renderAccountManagement();
         } else {
@@ -112,7 +112,7 @@ function renderProfileTab() {
 function updateUIState() {
     const on = appState.isAdminLoggedIn;
     const isSpv = appState.role === 'SPV';
-    const userIsRafi = isUserRafi();
+    const userIsRafi = isSuperAdmin();
 
     renderGreeting();
 
@@ -131,11 +131,12 @@ function updateUIState() {
     const statusDot = document.getElementById('statusDot');
     if (statusDot) statusDot.className = `w-2 h-2 rounded-full ${on ? 'bg-blue-400' : 'bg-orange-400'} mr-2 animate-pulse`;
 
-    setTxt('statusText', on ? `Mode ${appState.role} (${appState.adminName})` : 'Mode Tamu (Hanya Lihat)');
-    setTxt('authBtnText', on ? 'Logout' : 'Login Admin / SPV');
+    const loggedIn = appState.isLoggedIn;
+    setTxt('statusText', loggedIn ? `Mode ${appState.role} (${appState.adminName})` : 'Mode Tamu (Hanya Lihat)');
+    setTxt('authBtnText', loggedIn ? 'Logout' : 'Login');
 
     const authIcon = document.getElementById('authIcon');
-    if (authIcon) authIcon.className = on ? 'fa-solid fa-right-from-bracket mr-2 text-orange-300' : 'fa-solid fa-lock mr-2 text-blue-300';
+    if (authIcon) authIcon.className = loggedIn ? 'fa-solid fa-right-from-bracket mr-2 text-orange-300' : 'fa-solid fa-lock mr-2 text-blue-300';
 
     ['lockKasBadge', 'lockExpBadge', 'lockInvBadge', 'lockReportBadge', 'lockProfilBadge', 'kasAuthNotice', 'pengeluaranAuthNotice', 'invAuthNotice', 'laporanAuthNotice'].forEach(id => {
         const el = document.getElementById(id);
@@ -193,7 +194,7 @@ function getGreeting() {
 function renderGreeting() {
     const banner = document.getElementById('greetingBanner');
     if (!banner) return;
-    if (!appState.isAdminLoggedIn || !appState.adminName) { banner.classList.add('hidden'); return; }
+    if (!appState.isLoggedIn || !appState.adminName) { banner.classList.add('hidden'); return; }
     const g = getGreeting();
     setTxt('greetText', `${g.text}, ${appState.adminName}`);
     setTxt('greetDate', new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
@@ -220,7 +221,7 @@ function confirmDelete(path, id) {
         database.ref(`${path}/${id}`).remove().then(() => {
             showToast('Data berhasil dihapus', 'success');
             closeConfirmModal();
-        }).catch(() => showToast('Gagal menghapus data', 'error'));
+        }).catch(err => showWriteError(err, 'Gagal menghapus data'));
     };
 
     const btnConfirm = document.getElementById('btnActionConfirm');

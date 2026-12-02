@@ -373,11 +373,8 @@ function renderStorage() {
     // Estimasi seluruh node yang dipakai aplikasi. ID Firebase adalah key,
     // bukan bagian dari value record, sehingga dikeluarkan dari JSON.
     const pack = arr => Object.fromEntries((arr || []).map(({ id, ...value }) => [id, value]));
-    const users = Array.isArray(appState.users)
-        ? Object.fromEntries(appState.users.map((user, index) => [user.id || String(index), (() => { const { id, ...value } = user; return value; })()]))
-        : (appState.users || {});
     const databaseData = {
-        users,
+        roles: appState.roles || {},
         seragam: appState.seragamData || {},
         settings: {
             iuranPerBulan: appState.iuranPerBulan,

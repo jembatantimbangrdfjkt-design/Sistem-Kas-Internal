@@ -1,4 +1,4 @@
-// Inisialisasi Firebase (Realtime Database).
+// Inisialisasi Firebase (Auth + Realtime Database).
 
 const firebaseConfig = {
     apiKey: "AIzaSyALnbhMzsnobrtXeqAVY45YTlSfDXGdNVg",
@@ -14,3 +14,13 @@ if (!firebase.apps.length) {
     firebase.initializeApp(firebaseConfig);
 }
 const database = firebase.database();
+const auth = firebase.auth();
+
+// Instance kedua khusus untuk membuat akun baru. createUserWithEmailAndPassword
+// otomatis me-login akun baru; kalau dijalankan di instance utama, SUPERADMIN
+// yang sedang membuat akun akan ter-logout.
+function getSecondaryAuth() {
+    const name = 'account-creator';
+    const app = firebase.apps.find(a => a.name === name) || firebase.initializeApp(firebaseConfig, name);
+    return app.auth();
+}
