@@ -157,6 +157,7 @@ Urutan ini penting supaya aplikasi tidak berhenti bekerja di tengah jalan.
 
 ## Catatan
 
+- **Data terhubung ke anggota lewat nama lengkap** (kas, cuti, rekap, tukar shift, kuota). Diputuskan tetap begini (2026-12-02) supaya riwayat lama tidak putus. Karena itu nama anggota tidak bisa diubah setelah dibuat.
 - **Riwayat git tetap berisi password lama.** Ini tidak masalah selama password sudah diganti di Fase 1. Menulis ulang riwayat git tidak perlu.
 - Paket gratis Firebase cukup. Batas Auth adalah 50 ribu pengguna aktif per bulan, dan semua fitur di atas tidak butuh paket Blaze.
 - **Hosting memakai Firebase Hosting** (`firebase.json`, `.firebaserc`). Selalu pakai `--only hosting` atau `--only database`. `firebase deploy` tanpa `--only` ikut mem-publish rules.

@@ -292,20 +292,26 @@ function renderAccountManagement() {
             ? '<span class="px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold">Aktif</span>'
             : '<span class="px-2 py-1 rounded-full bg-slate-200 text-slate-600 font-bold">Nonaktif</span>';
         if (r.mustChangePassword === true) {
-            status += ' <span class="px-2 py-1 rounded-full bg-amber-100 text-amber-800 font-bold" title="Masih memakai password default">Belum ganti password</span>';
+            status += '<span class="px-2 py-1 rounded-full bg-amber-100 text-amber-800 font-bold" title="Masih memakai password default">Belum ganti password</span>';
         }
         let actions = '<span class="text-slate-400">Akun Anda</span>';
         if (!isSelf) {
             const id = esc(uid);
             actions = active
-                ? `<button onclick="setManagedAccountActive('${id}', false)" class="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-800 font-bold hover:bg-amber-200">Nonaktifkan</button>`
-                : `<button onclick="setManagedAccountActive('${id}', true)" class="px-2.5 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 font-bold hover:bg-emerald-200">Aktifkan</button>`;
+                ? `<button onclick="setManagedAccountActive('${id}', false)" class="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-800 font-bold hover:bg-amber-200 whitespace-nowrap">Nonaktifkan</button>`
+                : `<button onclick="setManagedAccountActive('${id}', true)" class="px-2.5 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 font-bold hover:bg-emerald-200 whitespace-nowrap">Aktifkan</button>`;
             if (r.username) {
-                actions += ` <button onclick="resetManagedAccountPassword('${id}')" class="px-2.5 py-1.5 rounded-lg bg-blue-100 text-blue-700 font-bold hover:bg-blue-200">Reset Password</button>`;
+                actions += `<button onclick="resetManagedAccountPassword('${id}')" class="px-2.5 py-1.5 rounded-lg bg-blue-100 text-blue-700 font-bold hover:bg-blue-200 whitespace-nowrap">Reset Password</button>`;
             }
-            actions += ` <button onclick="deleteManagedAccount('${id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-700 font-bold hover:bg-rose-200">Hapus</button>`;
+            actions += `<button onclick="deleteManagedAccount('${id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-700 font-bold hover:bg-rose-200 whitespace-nowrap">Hapus</button>`;
         }
-        return `<tr><td class="p-3 font-semibold">${esc(r.nama || 'Tanpa nama')}</td><td class="p-3">${username}</td><td class="p-3">${esc(r.role || '-')}</td><td class="p-3 whitespace-nowrap">${status}</td><td class="p-3 text-center whitespace-nowrap">${actions}</td></tr>`;
+        return `<tr class="align-middle">
+            <td class="p-3 font-semibold break-words">${esc(r.nama || 'Tanpa nama')}</td>
+            <td class="p-3 break-all">${username}</td>
+            <td class="p-3">${esc(r.role || '-')}</td>
+            <td class="p-3"><div class="flex flex-wrap gap-1.5">${status}</div></td>
+            <td class="p-3"><div class="flex flex-wrap justify-end gap-1.5">${actions}</div></td>
+        </tr>`;
     }).join('');
 }
 
