@@ -41,7 +41,7 @@ function applyMembers(raw) {
     MEMBERS = list
         .filter(m => m && m.nama)
         .sort((a, b) => (Number(a.urutan) || 0) - (Number(b.urutan) || 0) || String(a.nama).localeCompare(String(b.nama)));
-    MASTER_MEMBERS = MEMBERS.filter(m => m.aktif !== false).map(m => m.nama);
+    MASTER_MEMBERS = MEMBERS.filter(m => m.aktif !== false && !isExcludedMember(m.nama)).map(m => m.nama);
     ORDERED_JADWAL_MEMBERS = MASTER_MEMBERS.slice();
 }
 

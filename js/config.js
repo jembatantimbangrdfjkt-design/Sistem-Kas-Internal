@@ -15,6 +15,16 @@ let MEMBERS = [];                // semua anggota (aktif & nonaktif): { id, nama
 let MASTER_MEMBERS = [];         // nama anggota aktif, urut sesuai jadwal
 let ORDERED_JADWAL_MEMBERS = []; // sama dengan MASTER_MEMBERS
 
+// Orang yang ada di /members tapi bukan anggota operasional, dicocokkan dari
+// nama depan (huruf kecil). Tidak masuk MASTER_MEMBERS, jadi tidak muncul di
+// kas, cuti, tukar shift, jadwal, maupun rekap. Tetap terlihat di
+// Pengaturan -> Anggota, dan riwayat lama atas nama mereka tetap tersimpan.
+const EXCLUDED_MEMBER_FIRST_NAMES = ['mida', 'camilia'];
+function isExcludedMember(nama) {
+    const first = String(nama || '').trim().split(/\s+/)[0].toLowerCase();
+    return EXCLUDED_MEMBER_FIRST_NAMES.includes(first);
+}
+
 // Bulan pertama periode kas (bulan ke-1). Kewajiban iuran dihitung dari sini.
 const KAS_START_PERIOD = '2026-08';
 const MONTHS_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
