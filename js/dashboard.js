@@ -140,6 +140,9 @@ function renderCutiDashboard() {
                 rejectionNote = item.alasanDitolak
                     ? `<div class="mt-1.5 text-[10px] leading-snug text-rose-700 whitespace-normal break-words text-left"><b>Alasan SPV:</b> ${esc(item.alasanDitolak)}</div>`
                     : `<div class="mt-1 text-[10px] text-slate-400 text-left">Alasan penolakan belum tercatat.</div>`;
+            } else if (item.status === 'CANCELLED') {
+                badgeClass = "bg-slate-100 text-slate-500 border-slate-200";
+                statusText = "<i class='fa-solid fa-ban mr-1'></i> Dibatalkan";
             }
             return `
             <tr class="hover:bg-slate-50 transition">

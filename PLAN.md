@@ -30,9 +30,9 @@ Rencana di bawah ditulis dengan asumsi semua rekomendasi diterima. Kalau keputus
 
 | Peran | Hak akses (sama dengan aturan lama) |
 |---|---|
-| `ANGGOTA` | Hak yang dulu dimiliki tamu: melihat semua menu, mengajukan cuti dan tukar shift (sekarang hanya atas nama sendiri), mengganti password sendiri |
+| `ANGGOTA` | Hak yang dulu dimiliki tamu: melihat semua menu, mengajukan cuti dan tukar shift (sekarang hanya atas nama sendiri), membatalkan pengajuan cuti sendiri selama masih menunggu ACC, mengganti password sendiri |
 | `ADMIN` | Mengelola kas, pengeluaran, inventaris, seragam, laporan, pengaturan, dan menghapus data. Tidak bisa ACC cuti atau tukar shift |
-| `SPV` | Hak `ADMIN`, ditambah ACC/tolak cuti. Tidak bisa mengajukan cuti |
+| `SPV` | Hak `ADMIN`, ditambah ACC/tolak cuti dan membatalkan cuti yang sudah di-ACC. Tidak bisa mengajukan cuti |
 | `SUPERADMIN` | Hak `ADMIN`, ditambah kuota cuti, ACC tukar shift, dan kelola akun (dulu: akun bernama "rafi"). Tidak bisa ACC cuti |
 
 Tamu tanpa login tetap bisa melihat semua menu seperti dulu. Perubahan dari aturan lama: pengajuan cuti dan tukar shift wajib login (ANGGOTA hanya atas nama sendiri), dan nama tampilan tidak bisa diganti sendiri karena terkunci ke `/roles`.

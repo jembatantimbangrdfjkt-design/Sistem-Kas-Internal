@@ -357,6 +357,54 @@ function updateCutiStatus(id, newStatus) {
     }).catch(err => showWriteError(err, 'Gagal memproses cuti atau menyimpan arsip jadwal.'));
 }
 
+// Anggota boleh membatalkan pengajuannya sendiri selama masih menunggu ACC.
+// SPV boleh membatalkan cuti yang sudah di-ACC (dikunci juga oleh rules di server).
+function canCancelCuti(item) {
+    if (!appState.isLoggedIn || !item) return false;
+    if (item.status === 'PENDING') return item.nama === appState.adminName;
+    return item.status === 'APPROVED' && appState.role === 'SPV';
+}
+
+function cancelCuti(id) {
+    const item = (appState.cutiEntries || []).find(c => c.id === id);
+    if (!canCancelCuti(item)) {
+        showToast('Cuti ini tidak dapat dibatalkan dari akun Anda.', 'error');
+        return;
+    }
+
+    const wasApproved = item.status === 'APPROVED';
+    const info = `${item.nama}, ${item.tglMulai} s/d ${item.tglSelesai}`;
+    if (!confirm(wasApproved
+        ? `Batalkan cuti yang sudah disetujui?\n\n${info}\n\nJatah cuti dikembalikan dan jadwal shift kembali normal.`
+        : `Batalkan pengajuan cuti ini?\n\n${info}`)) return;
+
+    const updates = {
+        [`cuti/${id}/status`]: 'CANCELLED',
+        [`cuti/${id}/dibatalkanOleh`]: appState.adminName,
+        [`cuti/${id}/tglDibatalkan`]: todayStr()
+    };
+    if (wasApproved) {
+        // Kuota dan jadwal dibaca dari arsip, jadi arsip dihapus dalam satu penulisan
+        // yang sama. Bulan yang sudah lewat tersimpan di rekap_cuti.
+        updates[`jadwal_cuti/${id}`] = null;
+        const lastMonth = monthKeyFromDate(item.tglSelesai);
+        for (let month = monthKeyFromDate(item.tglMulai); month && month <= lastMonth; month = shiftMonthKey(month, 1)) {
+            updates[`rekap_cuti/${month}/${id}`] = null;
+        }
+    }
+
+    database.ref().update(updates).then(() => {
+        showToast(wasApproved ? 'Cuti dibatalkan. Jatah cuti dan jadwal sudah dikembalikan.' : 'Pengajuan cuti dibatalkan.', 'success');
+        renderCutiTable();
+        onCutiMemberChange();
+    }).catch(err => showWriteError(err, 'Gagal membatalkan cuti.'));
+}
+
+function cancelCutiButton(item) {
+    if (!canCancelCuti(item)) return '';
+    return `<button onclick="cancelCuti('${item.id}')" title="Batalkan Cuti" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-50 text-rose-600 border border-slate-200 font-bold rounded-lg text-xs transition inline-flex items-center"><i class="fa-solid fa-ban mr-1"></i> Batalkan</button>`;
+}
+
 function renderCutiTable() {
     const tbody = document.getElementById('cutiTableBody');
     if (!tbody) return;
@@ -388,6 +436,9 @@ function renderCutiTable() {
         } else if (item.status === 'REJECTED') {
             badgeClass = "bg-slate-200 text-slate-700 border-slate-300";
             statusText = `<i class='fa-solid fa-circle-xmark mr-1'></i> Ditolak`;
+        } else if (item.status === 'CANCELLED') {
+            badgeClass = "bg-slate-100 text-slate-500 border-slate-200";
+            statusText = `<i class='fa-solid fa-ban mr-1'></i> Dibatalkan`;
         }
 
         let actionCol = `-`;
@@ -403,10 +454,12 @@ function renderCutiTable() {
                         </button>
                     </div>`;
             } else {
-                actionCol = `<span class="text-slate-400 text-[10px]">-</span>`;
+                actionCol = cancelCutiButton(item) || `<span class="text-slate-400 text-[10px]">-</span>`;
             }
         } else if (appState.isAdminLoggedIn) {
-            actionCol = deleteButton('cuti', item.id);
+            actionCol = `<div class="flex items-center justify-center gap-1">${cancelCutiButton(item)}${deleteButton('cuti', item.id)}</div>`;
+        } else {
+            actionCol = cancelCutiButton(item) || '-';
         }
 
         return `
