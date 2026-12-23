@@ -457,7 +457,8 @@ function renderCutiTable() {
                 actionCol = cancelCutiButton(item) || `<span class="text-slate-400 text-[10px]">-</span>`;
             }
         } else if (appState.isAdminLoggedIn) {
-            actionCol = `<div class="flex items-center justify-center gap-1">${cancelCutiButton(item)}${deleteButton('cuti', item.id)}</div>`;
+            // Pengajuan cuti adalah catatan alur persetujuan: tidak bisa dihapus, hanya dibatalkan.
+            actionCol = cancelCutiButton(item) || `<span class="text-slate-400 text-[10px]">-</span>`;
         } else {
             actionCol = cancelCutiButton(item) || '-';
         }

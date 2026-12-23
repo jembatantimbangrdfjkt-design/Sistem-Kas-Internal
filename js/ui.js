@@ -235,6 +235,7 @@ function deleteButton(path, id) {
 
 function confirmDelete(path, id) {
     if (!appState.isAdminLoggedIn) return showToast('Akses Ditolak!', 'error');
+    if (path === 'cuti') return showToast('Pengajuan cuti tidak bisa dihapus. Gunakan Batal.', 'error');
     const modal = document.getElementById('confirmModal');
     if (!modal) return;
     
