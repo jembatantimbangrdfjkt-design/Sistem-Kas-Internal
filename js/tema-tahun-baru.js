@@ -42,71 +42,114 @@
     const teks = banner.querySelector('p');
     const layar = banner.querySelector('.tb-layar');
 
-    // ---------- Kembang api (hanya di dalam banner) ----------
-    const canvas = banner.querySelector('canvas');
-    const ctx = canvas.getContext('2d');
-    const WARNA = ['#f5b942', '#ffe3a0', '#ff7a45', '#7db4ff', '#ffffff'];
+    // ---------- Kembang api ----------
+    // Dua tempat: terus-menerus di dalam banner, dan sebentar di seluruh layar
+    // saat halaman dibuka serta saat pergantian tahun. Tidak menghalangi klik.
     const tanpaGerak = matchMedia('(prefers-reduced-motion: reduce)');
-    let percikan = [];
-    let berjalan = false;
-    let selesaiPada = 0;
-    let ledakanBerikut = 0;
-    let frameLalu = 0;
+    const acak = (a, b) => a + Math.random() * (b - a);
 
-    function ledakkan(w, h) {
-        const x = w * (0.1 + Math.random() * 0.8);
-        const y = h * (0.12 + Math.random() * 0.45);
-        const warna = WARNA[Math.floor(Math.random() * WARNA.length)];
-        for (let i = 0; i < 44; i++) {
-            const arah = (i / 44) * Math.PI * 2;
-            const laju = 45 + Math.random() * 75;
-            percikan.push({ x, y, vx: Math.cos(arah) * laju, vy: Math.sin(arah) * laju, umur: 0, maks: 0.9 + Math.random() * 0.7, warna });
+    function buatKembangApi(canvas, { warna, jeda, percikanPerLedakan, laju, saatSelesai }) {
+        const ctx = canvas.getContext('2d');
+        let roket = [], percikan = [];
+        let berjalan = false, terlihat = true;
+        let selesaiPada = 0, roketBerikut = 0, frameLalu = 0;
+
+        function ledakkan(x, y) {
+            const c = warna[Math.floor(Math.random() * warna.length)];
+            const c2 = warna[Math.floor(Math.random() * warna.length)];
+            const besar = acak(0.75, 1.25);
+            for (let i = 0; i < percikanPerLedakan; i++) {
+                const arah = (i / percikanPerLedakan) * Math.PI * 2 + acak(-0.05, 0.05);
+                const v = laju * besar * (i % 3 ? acak(0.85, 1) : acak(0.3, 0.6));
+                percikan.push({ x, y, vx: Math.cos(arah) * v, vy: Math.sin(arah) * v, umur: 0, maks: acak(1, 1.8), c: i % 3 ? c : c2 });
+            }
         }
+
+        function gambar(t) {
+            const dt = Math.min((t - frameLalu) / 1000, 0.05);
+            frameLalu = t;
+            const w = canvas.clientWidth, h = canvas.clientHeight;
+            const skala = Math.min(window.devicePixelRatio || 1, 2);
+            const lebar = Math.round(w * skala), tinggi = Math.round(h * skala);
+            if (canvas.width !== lebar || canvas.height !== tinggi) { canvas.width = lebar; canvas.height = tinggi; }
+            ctx.setTransform(skala, 0, 0, skala, 0, 0);
+            ctx.clearRect(0, 0, w, h);
+            ctx.lineCap = 'round';
+
+            if (t < selesaiPada && t >= roketBerikut) {
+                const naik = acak(0.55, 0.8);
+                const tuju = h * acak(0.12, 0.5);
+                roket.push({ x: w * acak(0.06, 0.94), y: h, tuju, v: (h - tuju) / naik });
+                roketBerikut = t + acak(jeda[0], jeda[1]);
+            }
+
+            ctx.lineWidth = 2;
+            ctx.globalAlpha = 0.9;
+            ctx.strokeStyle = '#f5b942';
+            roket = roket.filter(r => {
+                r.y -= r.v * dt;
+                if (r.y <= r.tuju) { ledakkan(r.x, r.tuju); return false; }
+                ctx.beginPath();
+                ctx.moveTo(r.x, r.y);
+                ctx.lineTo(r.x, r.y + Math.min(26, h * 0.1));
+                ctx.stroke();
+                return true;
+            });
+
+            const redam = Math.exp(-1.5 * dt);
+            percikan = percikan.filter(p => (p.umur += dt) < p.maks);
+            for (const p of percikan) {
+                p.vx *= redam;
+                p.vy = p.vy * redam + laju * 0.45 * dt;
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                ctx.globalAlpha = 1 - p.umur / p.maks;
+                ctx.strokeStyle = p.c;
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(p.x - p.vx * 0.09, p.y - p.vy * 0.09);
+                ctx.stroke();
+            }
+
+            const adaSisa = t < selesaiPada || roket.length || percikan.length;
+            if (terlihat && adaSisa) return requestAnimationFrame(gambar);
+            berjalan = false;
+            if (!adaSisa && saatSelesai) saatSelesai();
+        }
+
+        function mulai() {
+            if (berjalan || !terlihat || performance.now() >= selesaiPada) return;
+            berjalan = true;
+            frameLalu = performance.now();
+            requestAnimationFrame(gambar);
+        }
+
+        // Berhenti menggambar saat canvas tidak terlihat (digulir atau pindah menu).
+        new IntersectionObserver(([e]) => { terlihat = e.isIntersecting; mulai(); }).observe(canvas);
+
+        return detik => { selesaiPada = performance.now() + detik * 1000; mulai(); };
     }
 
-    function gambar(t) {
-        const dt = Math.min((t - frameLalu) / 1000, 0.05);
-        frameLalu = t;
-        const w = canvas.clientWidth, h = canvas.clientHeight;
-        const skala = Math.min(window.devicePixelRatio || 1, 2);
-        const lebar = Math.round(w * skala), tinggi = Math.round(h * skala);
-        if (canvas.width !== lebar || canvas.height !== tinggi) { canvas.width = lebar; canvas.height = tinggi; }
-        ctx.setTransform(skala, 0, 0, skala, 0, 0);
-        ctx.clearRect(0, 0, w, h);
-
-        if (w && t < selesaiPada && t >= ledakanBerikut) {
-            ledakkan(w, h);
-            ledakanBerikut = t + 350 + Math.random() * 450;
-        }
-        percikan = percikan.filter(p => (p.umur += dt) < p.maks);
-        for (const p of percikan) {
-            p.vx *= 1 - 1.1 * dt;
-            p.vy = p.vy * (1 - 1.1 * dt) + 38 * dt;
-            p.x += p.vx * dt;
-            p.y += p.vy * dt;
-            ctx.globalAlpha = (1 - p.umur / p.maks) * 0.85;
-            ctx.strokeStyle = p.warna;
-            ctx.lineWidth = 1.8;
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p.x - p.vx * 0.07, p.y - p.vy * 0.07);
-            ctx.stroke();
-        }
-        if (t < selesaiPada || percikan.length) requestAnimationFrame(gambar);
-        else berjalan = false;
+    function kembangApiLayar(detik) {
+        if (tanpaGerak.matches || document.querySelector('.tb-layar-penuh')) return;
+        const canvas = document.createElement('canvas');
+        canvas.className = 'tb-layar-penuh no-print';
+        canvas.setAttribute('aria-hidden', 'true');
+        document.body.append(canvas);
+        // Warna lebih pekat karena latar halaman terang.
+        buatKembangApi(canvas, {
+            warna: ['#f59e0b', '#ea580c', '#2563eb', '#dc2626', '#7c3aed', '#059669'],
+            jeda: [220, 480], percikanPerLedakan: 72, laju: 300,
+            saatSelesai: () => canvas.remove()
+        })(detik);
     }
 
-    function nyalakan(detik) {
-        if (tanpaGerak.matches) return;
-        const t = performance.now();
-        selesaiPada = t + detik * 1000;
-        if (berjalan) return;
-        berjalan = true;
-        ledakanBerikut = 0;
-        frameLalu = t;
-        requestAnimationFrame(gambar);
+    if (!tanpaGerak.matches) {
+        buatKembangApi(banner.querySelector('canvas'), {
+            warna: ['#f5b942', '#ffe3a0', '#ff7a45', '#7db4ff', '#ffffff'],
+            jeda: [700, 1500], percikanPerLedakan: 48, laju: 130
+        })(Infinity);
     }
-
 
     // ---------- Hitung mundur ----------
     let sudahTiba = null;
@@ -129,7 +172,7 @@
                 layar.innerHTML = ['Hari', 'Jam', 'Menit', 'Detik'].map(n => `<div><strong>00</strong><span>${n}</span></div>`).join('');
                 angka = [...layar.querySelectorAll('strong')];
             }
-            if (baruSajaTiba) nyalakan(20);
+            if (baruSajaTiba) kembangApiLayar(15);
         }
         if (tiba) return clearInterval(jam);
         [Math.floor(sisa / 86400), Math.floor(sisa / 3600) % 24, Math.floor(sisa / 60) % 60, sisa % 60]
@@ -138,5 +181,5 @@
 
     const jam = setInterval(perbarui, 1000);
     perbarui();
-    nyalakan(6);
+    kembangApiLayar(5);
 })();
