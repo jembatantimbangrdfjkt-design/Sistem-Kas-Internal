@@ -1,0 +1,80 @@
+/* Tema Tahun Baru 2027. Semua aturan hanya berlaku saat <html> punya kelas
+   .tema-2027 (dipasang js/tema-tahun-baru.js), jadi aman dihapus kapan saja. */
+
+.tema-2027 body {
+    background:
+        radial-gradient(900px 520px at 0% 0%, rgba(245, 185, 66, .16) 0%, transparent 60%),
+        radial-gradient(900px 520px at 100% 100%, rgba(30, 58, 110, .12) 0%, transparent 60%),
+        #f7f8fc;
+    background-attachment: fixed;
+}
+.tema-2027 #appSidebar {
+    background:
+        radial-gradient(1.5px 1.5px at 22px 34px, #ffe3a0, transparent),
+        radial-gradient(1px 1px at 96px 118px, #fff, transparent),
+        radial-gradient(1.5px 1.5px at 178px 62px, #fff, transparent),
+        radial-gradient(1px 1px at 214px 176px, #ffe3a0, transparent),
+        radial-gradient(1px 1px at 58px 204px, #fff, transparent),
+        linear-gradient(180deg, #0a1430 0%, #14264f 100%);
+    background-size: 240px 230px, 240px 230px, 240px 230px, 240px 230px, 240px 230px, 100% 100%;
+    border-right: 1px solid rgba(245, 185, 66, .45);
+}
+.tema-2027 #sidebarNav .tab-btn.bg-white {
+    background: rgba(245, 185, 66, .18) !important;
+    box-shadow: inset 3px 0 #f5b942 !important;
+}
+
+.tb-banner {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    min-height: 210px;
+    padding: 26px 30px;
+    border-radius: 16px;
+    color: #fff;
+    background: linear-gradient(180deg, #0a1430 0%, #14264f 68%, #2b3d6b 100%);
+}
+.tb-banner canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tb-isi, .tb-timbangan { position: relative; min-width: 0; }
+.tb-isi h2 { font-size: clamp(1.35rem, 2.6vw, 2.1rem); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
+.tb-isi h2 b { color: #f5b942; font-weight: 800; }
+.tb-isi p { margin-top: 8px; max-width: 44ch; font-size: 13px; line-height: 1.5; color: #d5ddf0; }
+
+/* Indikator timbangan: hitung mundur, lalu angka 2027. */
+.tb-timbangan { flex: 0 0 auto; width: 300px; }
+.tb-layar {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    padding: 10px 12px 8px;
+    border: 2px solid #3d5186;
+    border-radius: 10px;
+    background: #060b1a;
+}
+.tb-layar div { text-align: center; }
+.tb-layar strong {
+    display: block;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 30px;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    color: #ffc44d;
+}
+.tb-layar span { font-size: 10px; color: #aab8d8; }
+.tb-layar.tb-tiba strong { font-size: 42px; letter-spacing: .12em; margin-right: -.12em; }
+.tb-timbangan svg { display: block; width: 100%; height: auto; margin-top: 10px; }
+
+@media (max-width: 1000px) {
+    .tb-banner { flex-direction: column; align-items: flex-start; padding: 22px 18px; }
+    .tb-timbangan { width: 100%; max-width: 300px; }
+}
+@media (max-width: 760px) {
+    .tb-layar { gap: 10px; }
+    .tb-layar strong { font-size: 24px; }
+}
+@media print {
+    .tema-2027 body { background: white !important; }
+}
