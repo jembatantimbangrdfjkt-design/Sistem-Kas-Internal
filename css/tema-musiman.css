@@ -1,0 +1,130 @@
+/* Tema musiman (Tahun Baru, Ramadan, Idul Fitri). Warna halaman hanya berubah
+   saat <html> punya atribut data-tema, yang dipasang js/tema-musiman.js. */
+
+[data-tema] {
+    --tm-malam-1: #0a1430;
+    --tm-malam-2: #14264f;
+    --tm-malam-3: #2b3d6b;
+    --tm-aksen: #f5b942;
+    --tm-aksen-rgb: 245, 185, 66;
+}
+/* Senja menjelang Ramadan */
+[data-tema="persiapan"] {
+    --tm-malam-1: #1c1440;
+    --tm-malam-2: #40265f;
+    --tm-malam-3: #8a4560;
+    --tm-aksen: #ffc163;
+    --tm-aksen-rgb: 255, 193, 99;
+}
+[data-tema="ramadan"] {
+    --tm-malam-1: #05231f;
+    --tm-malam-2: #0c3d37;
+    --tm-malam-3: #1c5d52;
+    --tm-aksen: #f2c55c;
+    --tm-aksen-rgb: 242, 197, 92;
+}
+[data-tema="idul-fitri"] {
+    --tm-malam-1: #0a3a1e;
+    --tm-malam-2: #125a30;
+    --tm-malam-3: #23783f;
+    --tm-aksen: #ffd25e;
+    --tm-aksen-rgb: 255, 210, 94;
+}
+
+[data-tema] body {
+    background:
+        radial-gradient(900px 520px at 0% 0%, rgba(var(--tm-aksen-rgb), .16) 0%, transparent 60%),
+        radial-gradient(900px 520px at 100% 100%, rgba(30, 58, 110, .12) 0%, transparent 60%),
+        #f7f8fc;
+    background-attachment: fixed;
+}
+[data-tema] #appSidebar {
+    background:
+        radial-gradient(1.5px 1.5px at 22px 34px, #ffe3a0, transparent),
+        radial-gradient(1px 1px at 96px 118px, #fff, transparent),
+        radial-gradient(1.5px 1.5px at 178px 62px, #fff, transparent),
+        radial-gradient(1px 1px at 214px 176px, #ffe3a0, transparent),
+        radial-gradient(1px 1px at 58px 204px, #fff, transparent),
+        linear-gradient(180deg, var(--tm-malam-1) 0%, var(--tm-malam-2) 100%);
+    background-size: 240px 230px, 240px 230px, 240px 230px, 240px 230px, 240px 230px, 100% 100%;
+    border-right: 1px solid rgba(var(--tm-aksen-rgb), .45);
+}
+[data-tema] #sidebarNav .tab-btn.bg-white {
+    background: rgba(var(--tm-aksen-rgb), .18) !important;
+    box-shadow: inset 3px 0 var(--tm-aksen) !important;
+}
+
+.tb-banner {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    min-height: 210px;
+    padding: 26px 30px;
+    border-radius: 16px;
+    color: #fff;
+    background: linear-gradient(180deg, var(--tm-malam-1) 0%, var(--tm-malam-2) 68%, var(--tm-malam-3) 100%);
+}
+.tb-banner canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tb-isi, .tb-timbangan { position: relative; min-width: 0; }
+.tb-isi h2 { font-size: clamp(1.35rem, 2.6vw, 2.1rem); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
+.tb-isi h2 b { color: var(--tm-aksen); font-weight: 800; }
+.tb-isi p { margin-top: 8px; max-width: 44ch; font-size: 13px; line-height: 1.5; color: #e6eaf4; }
+
+/* Indikator timbangan: hitung mundur, lalu tulisan perayaan. */
+.tb-timbangan { flex: 0 0 auto; width: 300px; }
+.tb-layar {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    padding: 10px 12px 8px;
+    border: 2px solid rgba(255, 255, 255, .28);
+    border-radius: 10px;
+    background: #060b1a;
+}
+.tb-layar div { text-align: center; }
+.tb-layar strong {
+    display: block;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 30px;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    color: var(--tm-aksen);
+}
+.tb-layar span, .tb-layar p { font-size: 11px; color: #c3cde2; }
+.tb-layar p { flex: 0 0 100%; text-align: center; }
+.tb-layar.tb-tiba strong { font-size: 42px; letter-spacing: .12em; margin-right: -.12em; }
+.tb-timbangan svg { display: block; width: 100%; height: auto; margin-top: 10px; }
+
+@media (max-width: 1000px) {
+    .tb-banner { flex-direction: column; align-items: flex-start; padding: 22px 18px; }
+    .tb-timbangan { width: 100%; max-width: 300px; }
+}
+@media (max-width: 760px) {
+    .tb-layar { gap: 2px 10px; }
+    .tb-layar strong { font-size: 24px; }
+}
+@media print {
+    [data-tema] body { background: white !important; }
+}
+.tb-layar-penuh { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 200; pointer-events: none; }
+
+/* Lentera dan ketupat yang menggantung dari tepi atas banner. */
+.tb-ornamen { position: relative; flex: 0 0 230px; width: 230px; height: auto; align-self: flex-start; margin-top: -26px; }
+.tb-ayun { animation: tbAyun 5s ease-in-out infinite alternate; }
+.tb-ornamen > g:nth-of-type(even) .tb-ayun { animation-duration: 6.5s; animation-direction: alternate-reverse; }
+@keyframes tbAyun { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@media (max-width: 1250px) { .tb-ornamen { display: none; } }
+@media (max-width: 1000px) {
+    .tb-ornamen { display: block; position: absolute; top: 0; right: 18px; width: 170px; margin: 0; }
+    .tb-banner:has(.tb-ornamen) .tb-isi { padding-right: 180px; }
+}
+@media (max-width: 760px) {
+    .tb-ornamen { right: auto; left: 18px; width: 150px; }
+    .tb-banner:has(.tb-ornamen) { padding-top: 132px; }
+    .tb-banner:has(.tb-ornamen) .tb-isi { padding-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .tb-ayun { animation: none; } }
