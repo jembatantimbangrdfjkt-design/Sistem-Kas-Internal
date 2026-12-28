@@ -31,6 +31,7 @@ const MONTHS_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli
 const DAYS_ABBR = ['Mg', 'Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb']; // index 0 is Sunday
 const FB_LIMIT_BYTES = 1024 * 1024 * 1024; // 1 GB
 const DEFAULT_LEAVE_QUOTA = 12; // Jatah Cuti Tahunan Standard
+const LEAVE_OPEN_DATE = '2027-01-01'; // Pengajuan cuti ditutup sebelum tanggal ini
 
 // Shift Pattern Constants
 const SHIFT_ANCHOR_DATE = '2026-10-01'; // Reference date for base calculation

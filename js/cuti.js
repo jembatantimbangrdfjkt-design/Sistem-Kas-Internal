@@ -22,29 +22,61 @@ function calculateDurasiCuti() {
     return diffDays;
 }
 
-function getMemberLeaveStats(memberName) {
+// ================= PERIODE CUTI =================
+// Jatah cuti dihitung per tahun kalender. Setiap 1 Januari pemakaian mulai dari 0 dan jatah
+// kembali ke DEFAULT_LEAVE_QUOTA, tanpa perlu mengubah data.
+
+function isLeaveOpen() {
+    return todayStr() >= LEAVE_OPEN_DATE;
+}
+
+// Jatah khusus disimpan per tahun ("2027_Nama"). Kunci tanpa tahun adalah jatah 2026.
+function leaveQuotaKey(memberName, year) {
+    return year <= '2026' ? memberName : `${year}_${memberName}`;
+}
+
+function leaveDaysInYear(start, end, year) {
+    const from = `${year}-01-01`;
+    const to = `${year}-12-31`;
+    return calculateDateRangeDays(start > from ? start : from, end < to ? end : to);
+}
+
+// Pesan kesalahan periode, atau '' jika boleh diajukan.
+function leavePeriodError(start, end) {
+    if (!isLeaveOpen()) return `Pengajuan cuti ditutup dan dibuka lagi tanggal ${formatLeaveDate(LEAVE_OPEN_DATE)}.`;
+    if (start && start < LEAVE_OPEN_DATE) return `Tanggal cuti paling awal ${formatLeaveDate(LEAVE_OPEN_DATE)}.`;
+    if (start && end && end < start) return 'Tanggal selesai cuti tidak boleh sebelum tanggal mulai.';
+    if (start && end && start.slice(0, 4) !== end.slice(0, 4)) return 'Cuti yang melewati pergantian tahun harus diajukan terpisah per tahun.';
+    return '';
+}
+
+function formatLeaveDate(dateString) {
+    const [year, month, day] = dateString.split('-').map(Number);
+    return `${day} ${MONTHS_ID[month - 1]} ${year}`;
+}
+
+function getMemberLeaveStats(memberName, year = todayStr().slice(0, 4)) {
     if (!memberName) return { totalQuota: DEFAULT_LEAVE_QUOTA, usedDays: 0, remainingDays: DEFAULT_LEAVE_QUOTA };
 
-    const totalQuota = appState.customCutiQuota[memberName] !== undefined
-        ? Number(appState.customCutiQuota[memberName])
-        : DEFAULT_LEAVE_QUOTA;
+    const customQuota = appState.customCutiQuota[leaveQuotaKey(memberName, year)];
+    const totalQuota = customQuota !== undefined ? Number(customQuota) : DEFAULT_LEAVE_QUOTA;
 
     // Penggunaan cuti yang sudah disetujui dihitung dari arsip permanen,
     // bukan dari riwayat pengajuan yang dapat dihapus.
     const arsipCuti = appState.jadwalCutiEntries || [];
     const arsipIds = new Set(arsipCuti.map(item => item.id).filter(Boolean));
     const usedHistoricalDays = (appState.rekapCutiEntries || [])
-        .filter(item => item.nama === memberName)
+        .filter(item => item.nama === memberName && String(item.bulan).startsWith(`${year}-`))
         .reduce((total, item) => total + (Number(item.totalHari) || 0), 0);
     const usedActiveDays = arsipCuti
         .filter(item => item.nama === memberName)
-        .reduce((total, item) => total + (Number(item.durasi) || calculateDateRangeDays(item.tglMulai, item.tglSelesai)), 0);
+        .reduce((total, item) => total + leaveDaysInYear(item.tglMulai, item.tglSelesai, year), 0);
 
     // Pengajuan PENDING tetap mengurangi sisa cuti sementara.
     // Jika sudah memiliki arsip (misalnya status di-reset), jangan dihitung dua kali.
     const pendingDays = (appState.cutiEntries || [])
         .filter(item => item.nama === memberName && item.status === 'PENDING' && !arsipIds.has(item.id))
-        .reduce((total, item) => total + (Number(item.durasi) || 0), 0);
+        .reduce((total, item) => total + leaveDaysInYear(item.tglMulai, item.tglSelesai, year), 0);
 
     const usedDays = usedHistoricalDays + usedActiveDays + pendingDays;
     const remainingDays = Math.max(0, totalQuota - usedDays);
@@ -68,14 +100,28 @@ function onCutiMemberChange() {
 
     if (!selectEl || !infoBox) return;
 
-    const memberName = selectEl.value;
-    if (!memberName) {
+    if (!isLeaveOpen()) {
         infoBox.classList.add('hidden');
-        if (submitBtn) submitBtn.disabled = false;
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        }
         return;
     }
 
-    const stats = getMemberLeaveStats(memberName);
+    const memberName = selectEl.value;
+    if (!memberName) {
+        infoBox.classList.add('hidden');
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+        return;
+    }
+
+    const tglMulai = document.getElementById('cutiTglMulai')?.value;
+    const periodError = leavePeriodError(tglMulai, document.getElementById('cutiTglSelesai')?.value);
+    const stats = getMemberLeaveStats(memberName, tglMulai >= LEAVE_OPEN_DATE ? tglMulai.slice(0, 4) : undefined);
     const currentRequestedDurasi = calculateDurasiCuti();
 
     setTxt('quotaTotalDisplay', `${stats.totalQuota} Hari`);
@@ -84,9 +130,9 @@ function onCutiMemberChange() {
 
     infoBox.classList.remove('hidden');
 
-    if (stats.remainingDays <= 0) {
+    if (periodError || stats.remainingDays <= 0) {
         if (warningMsg) {
-            warningMsg.innerText = `Sisa cuti ${memberName} telah habis (${stats.remainingDays} Hari)! Tidak dapat membuat pengajuan cuti baru.`;
+            warningMsg.innerText = periodError || `Sisa cuti ${memberName} telah habis (${stats.remainingDays} Hari)! Tidak dapat membuat pengajuan cuti baru.`;
             warningMsg.classList.remove('hidden');
         }
         if (submitBtn) {
@@ -151,7 +197,7 @@ function handleSaveCustomQuota(e) {
         return;
     }
 
-    database.ref(`customCutiQuota/${member}`).set(days)
+    database.ref(`customCutiQuota/${leaveQuotaKey(member, todayStr().slice(0, 4))}`).set(days)
         .then(() => {
             showToast(`Jatah Cuti untuk ${member} berhasil diubah menjadi ${days} Hari oleh PIC Rafi.`, 'success');
             toggleEditQuotaModal(false);
@@ -162,6 +208,7 @@ function handleSaveCustomQuota(e) {
 }
 
 function renderRekapCutiGrid() {
+    renderLeavePeriodUI();
     const container = document.getElementById('rekapCutiGrid');
     if (!container) return;
 
@@ -207,7 +254,13 @@ function handleSaveCuti(e) {
         return;
     }
 
-    const stats = getMemberLeaveStats(nama);
+    const periodError = leavePeriodError(tglMulai, tglSelesai);
+    if (periodError) {
+        showToast(periodError, 'error');
+        return;
+    }
+
+    const stats = getMemberLeaveStats(nama, tglMulai.slice(0, 4));
     if (stats.remainingDays <= 0) {
         showToast(`Pengajuan gagal! Sisa cuti ${nama} sudah habis (0 Hari).`, 'error');
         return;
@@ -475,3 +528,89 @@ function renderCutiTable() {
         </tr>`;
     }).join('');
 }
+
+// ================= BACKUP & HAPUS CUTI TAHUN LALU (SUPERADMIN) =================
+
+function isOldLeaveEnd(dateString) {
+    const end = normalizeDateOnly(dateString);
+    return !!end && end < `${todayStr().slice(0, 4)}-01-01`;
+}
+
+// Hanya data yang seluruhnya berakhir sebelum tahun ini. Cuti tahun berjalan tidak pernah ikut.
+function pickOldLeaveData({ cuti, jadwal_cuti, rekap_cuti, customCutiQuota }) {
+    const year = todayStr().slice(0, 4);
+    const pick = (data, test) => Object.fromEntries(Object.entries(data || {}).filter(([key, item]) => test(key, item)));
+    return {
+        cuti: pick(cuti, (id, item) => isOldLeaveEnd(item.tglSelesai || item.selesai)),
+        jadwal_cuti: pick(jadwal_cuti, (id, item) => isOldLeaveEnd(item.tglSelesai)),
+        rekap_cuti: pick(rekap_cuti, bulan => bulan.slice(0, 4) < year),
+        customCutiQuota: pick(customCutiQuota, key => (/^\d{4}_/.test(key) ? key.slice(0, 4) : '2026') < year)
+    };
+}
+
+function renderLeavePeriodUI() {
+    const open = isLeaveOpen();
+    setTxt('rekapCutiTahun', todayStr().slice(0, 4));
+    setTxt('cutiTutupTanggal', formatLeaveDate(LEAVE_OPEN_DATE));
+    document.getElementById('cutiTutupInfo')?.classList.toggle('hidden', open);
+
+    const year = todayStr().slice(0, 4);
+    const hasOld = appState.cutiEntries.some(item => isOldLeaveEnd(item.tglSelesai))
+        || appState.jadwalCutiEntries.some(item => isOldLeaveEnd(item.tglSelesai))
+        || appState.rekapCutiEntries.some(item => String(item.bulan).slice(0, 4) < year);
+    document.getElementById('btnBackupCuti')?.classList.toggle('hidden', !(open && hasOld && isSuperAdmin()));
+}
+
+async function backupAndClearOldLeave() {
+    if (!isSuperAdmin()) return showToast('Hanya SUPERADMIN yang dapat menghapus data cuti lama.', 'error');
+    if (!isLeaveOpen()) return showToast('Data cuti lama baru bisa dihapus setelah periode baru dibuka.', 'error');
+
+    let old;
+    try {
+        // Dibaca langsung dari server supaya backup lengkap.
+        const nodes = ['cuti', 'jadwal_cuti', 'rekap_cuti', 'customCutiQuota'];
+        const snapshots = await Promise.all(nodes.map(node => database.ref(node).once('value')));
+        old = pickOldLeaveData(Object.fromEntries(nodes.map((node, i) => [node, snapshots[i].val()])));
+    } catch (err) {
+        return showWriteError(err, 'Gagal membaca data cuti. Tidak ada yang dihapus.');
+    }
+
+    const updates = {};
+    Object.entries(old).forEach(([node, items]) => Object.keys(items).forEach(key => { updates[`${node}/${key}`] = null; }));
+    if (!Object.keys(updates).length) return showToast('Tidak ada data cuti lama.', 'info');
+
+    const fileName = `Backup_Cuti_sebelum_${todayStr().slice(0, 4)}_${todayStr()}.json`;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(old, null, 2)], { type: 'application/json' }));
+    link.download = fileName;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+
+    document.getElementById('confirmTitle').innerText = 'Hapus data cuti lama?';
+    document.getElementById('confirmMessage').innerText =
+        `Backup ${fileName} sedang diunduh. Pastikan file itu sudah ada di folder Downloads sebelum melanjutkan. ` +
+        `${Object.keys(old.cuti).length} pengajuan, rekap, dan jatah cuti lama akan dihapus permanen dari Firebase.`;
+    confirmActionCallback = () => {
+        closeConfirmModal();
+        // Satu penulisan: semuanya terhapus, atau tidak ada yang terhapus sama sekali.
+        database.ref().update(updates)
+            .then(() => showToast('Data cuti lama sudah dihapus dari Firebase.', 'success'))
+            .catch(err => {
+                console.error(err);
+                showToast(isPermissionDenied(err)
+                    ? 'Tidak ada data yang dihapus. Rules Firebase terbaru belum di-publish.'
+                    : 'Gagal menghapus. Tidak ada data yang dihapus.', 'error');
+            });
+    };
+    document.getElementById('btnActionConfirm').onclick = () => { if (confirmActionCallback) confirmActionCallback(); };
+    document.getElementById('confirmModal').classList.remove('hidden');
+}
+
+// Halaman yang dibiarkan terbuka ikut berganti saat tanggal berganti.
+let leaveRenderedDate = todayStr();
+setInterval(() => {
+    if (leaveRenderedDate === todayStr()) return;
+    leaveRenderedDate = todayStr();
+    renderCutiTable();
+    onCutiMemberChange();
+}, 60000);
