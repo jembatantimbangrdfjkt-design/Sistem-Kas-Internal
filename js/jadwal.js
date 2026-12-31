@@ -4,6 +4,10 @@ function getBaseShift(memberName, targetDateString) {
     const member = getMemberRecord(memberName);
     if (!member || member.pola === 'TANPA') return '-';
 
+    // Jadwal khusus (js/config.js) menggantikan pola otomatis di tanggal itu.
+    const khusus = JADWAL_KHUSUS[targetDateString];
+    if (khusus) return Object.keys(khusus).find(kode => khusus[kode].includes(memberName)) || 'X';
+
     // Pola kantor: Senin–Jumat pagi, Minggu libur, Sabtu selang-seling (Pk / libur).
     if (member.pola === 'KANTOR') {
         const [y, m, d] = targetDateString.split('-').map(Number);

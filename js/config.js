@@ -44,6 +44,32 @@ const DEFAULT_SHIFT_OFFSETS = {
     "Muhammad Rifki": 5, "Rizka": 5, "Hilmah Hapsari": 5, "Pirda Ripiani": 5
 };
 
+// Jadwal khusus per tanggal, menggantikan pola otomatis.
+// P = shift 1 (pagi), S = shift 2 (sore), M = malam. Anggota yang tidak disebut: libur (X).
+// Cuti dan tukar shift yang sudah di-ACC tetap didahulukan.
+const JADWAL_KHUSUS = {
+    '2027-01-01': {},
+    '2027-01-02': { P: ["Asep Sinuraya"] },
+    '2027-01-03': {},
+    '2027-01-04': {
+        P: ["Opan", "Ahmad Rafi Al Hadad", "Diva Kirana Ramadhani", "Makiyatul Husna"],
+        S: ["Tiara Adelia Agustin", "Latifa Safitri"]
+    },
+    '2027-01-05': {},
+    '2027-01-06': {
+        P: ["Kiki Zakyah Apriyani", "Vitri Khardiyanti", "Shopwatul Musfiqoh", "Lisnawati Dewi"],
+        S: ["Nia Sumarni", "Makiyatul Husna"]
+    },
+    '2027-01-07': {
+        P: ["Muhammad Rifki", "Hilmah Hapsari", "Rizka", "Pirda Ripiani"],
+        S: ["Asep Sinuraya", "Latifa Safitri"]
+    },
+    '2027-01-08': {
+        P: ["Kiki Zakyah Apriyani", "Vitri Khardiyanti", "Lisnawati Dewi", "Shopwatul Musfiqoh"],
+        S: ["Indah Farihatuzzaman", "Putri Parliah"]
+    }
+};
+
 // ================= APPLICATION STATE =================
 let appState = {
     // Diisi dari Firebase Auth + /roles/{uid} oleh js/auth.js.
