@@ -1,6 +1,18 @@
 // Pola shift dan tabel jadwal.
 
+// Shift yang diubah lewat tabel (js/jadwal-edit.js); null kalau tidak ada.
+function getManualShift(member, targetDateString) {
+    return (appState.jadwalManual[targetDateString] || {})[member.id] || null;
+}
+
 function getBaseShift(memberName, targetDateString) {
+    const member = getMemberRecord(memberName);
+    if (!member || member.pola === 'TANPA') return '-';
+    return getManualShift(member, targetDateString) || getAutoShift(memberName, targetDateString);
+}
+
+// Jadwal tanpa perubahan manual: jadwal khusus, lalu pola anggota.
+function getAutoShift(memberName, targetDateString) {
     const member = getMemberRecord(memberName);
     if (!member || member.pola === 'TANPA') return '-';
 
@@ -121,8 +133,12 @@ function renderJadwalTable() {
 
     document.getElementById('jadwalThead').innerHTML = thead1 + thead2;
 
+    const bisaEdit = canEditJadwal();
+    document.getElementById('jadwalEditHint')?.classList.toggle('hidden', !bisaEdit);
+
     let tbody = '';
     ORDERED_JADWAL_MEMBERS.forEach((member, i) => {
+        const record = getMemberRecord(member);
         tbody += `<tr class="hover:bg-slate-100 transition-colors">
             <td class="p-1.5 border border-slate-300 text-center text-slate-500 font-medium">${i+1}</td>
             <td class="p-1.5 border border-slate-300 font-semibold text-slate-800 whitespace-nowrap px-2">${esc(member)}</td>`;
@@ -145,7 +161,11 @@ function renderJadwalTable() {
                 bg = 'bg-slate-200'; text = 'text-slate-900'; 
             }
 
-            tbody += `<td class="p-1 border border-slate-300 text-center text-[11px] font-bold ${bg} ${text}">${shift}</td>`;
+            // Sel cuti dan tukar shift diubah lewat menunya masing-masing.
+            const isi = bisaEdit && shiftData.type === 'normal' && shift !== '-'
+                ? `<button type="button" data-id="${esc(record.id)}" data-tgl="${dateStr}" title="Ubah shift" aria-haspopup="menu" class="w-full cursor-pointer hover:opacity-60 ${getManualShift(record, dateStr) ? 'underline decoration-2 underline-offset-2' : ''}">${shift}</button>`
+                : shift;
+            tbody += `<td class="p-1 border border-slate-300 text-center text-[11px] font-bold ${bg} ${text}">${isi}</td>`;
         }
         tbody += `</tr>`;
     });

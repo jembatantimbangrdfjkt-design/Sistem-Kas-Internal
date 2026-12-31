@@ -59,6 +59,15 @@
       ".read": true,
       ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)"
     },
+    "jadwal_manual": {
+      ".read": true,
+      "$tanggal": {
+        "$idAnggota": {
+          ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)",
+          ".validate": "$tanggal.matches(/^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/) && root.child('members/' + $idAnggota).exists() && newData.isString() && newData.val().matches(/^(P|S|M|X)$/)"
+        }
+      }
+    },
     "rekap_cuti": {
       ".read": true,
       ".write": "auth != null && root.child('roles/' + auth.uid).child('active').val() === true && root.child('roles/' + auth.uid).child('mustChangePassword').val() !== true && root.child('roles/' + auth.uid).child('role').val().matches(/^(ADMIN|SPV|SUPERADMIN)$/)"

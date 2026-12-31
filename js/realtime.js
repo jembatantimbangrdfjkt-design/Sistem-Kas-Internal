@@ -131,6 +131,11 @@ function startRealtimeListeners() {
         if (appState.activeTab === 'jadwal') renderJadwalTable();
     });
 
+    listen('jadwal_manual', snapshot => {
+        appState.jadwalManual = snapshot.val() || {};
+        if (appState.activeTab === 'jadwal') renderJadwalTable();
+    });
+
     listen('cuti', snapshot => {
         const data = snapshot.val() || {};
         appState.cutiEntries = Object.entries(data).map(([id, item]) => ({

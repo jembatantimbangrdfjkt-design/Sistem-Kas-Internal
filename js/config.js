@@ -88,6 +88,7 @@ let appState = {
     inventarisEntries: [],
     cutiEntries: [],
     jadwalCutiEntries: [],
+    jadwalManual: {},       // { tanggal: { idAnggota: shift } }
     rekapCutiEntries: [],
     tukarShiftEntries: [],
     seragamData: null,
