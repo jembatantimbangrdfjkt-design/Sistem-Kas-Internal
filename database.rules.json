@@ -45,6 +45,9 @@
       "iuranPerBulan": {
         ".validate": "newData.isNumber() && newData.val() > 0"
       },
+      "iuranBaru": {
+        ".validate": "newData.isNumber() && newData.val() > 0"
+      },
       "saldoAwal": {
         ".validate": "newData.isNumber()"
       },

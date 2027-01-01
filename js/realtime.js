@@ -59,14 +59,16 @@ function startRealtimeListeners() {
 
     listen('settings', snapshot => {
         const settings = snapshot.val() || {};
-        appState.iuranPerBulan = Number(settings.iuranPerBulan) || 10000;
+        appState.iuranLama = Number(settings.iuranPerBulan) || DEFAULT_IURAN_LAMA;
+        appState.iuranBaru = Number(settings.iuranBaru) || DEFAULT_IURAN_BARU;
         appState.saldoAwal = Number(settings.saldoAwal) || 0;
         appState.targetPeriod = /^\d{4}-\d{2}$/.test(settings.targetPeriod || '')
             ? settings.targetPeriod
             : legacyTargetToPeriod(settings.targetMonth);
 
         const iuranElem = document.getElementById('settingIuranPerBulan');
-        if (iuranElem) iuranElem.value = appState.iuranPerBulan;
+        if (iuranElem) iuranElem.value = appState.iuranBaru;
+        renderIuranInfo();
         syncTargetPeriodPicker();
 
         renderDashboard();

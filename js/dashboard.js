@@ -380,7 +380,8 @@ function renderStorage() {
         roles: appState.roles || {},
         seragam: appState.seragamData || {},
         settings: {
-            iuranPerBulan: appState.iuranPerBulan,
+            iuranPerBulan: appState.iuranLama,
+            iuranBaru: appState.iuranBaru,
             saldoAwal: appState.saldoAwal,
             targetPeriod: appState.targetPeriod
         },
@@ -417,8 +418,7 @@ function renderUnpaidMembers() {
     const container = document.getElementById('unpaidMembersGrid');
     if (!container) return;
 
-    let reqMonths = getRequiredMonthsCount(appState.targetPeriod);
-    const reqAmount = reqMonths * appState.iuranPerBulan;
+    const reqAmount = getRequiredAmount(appState.targetPeriod);
     const targetMonthName = formatPeriod(appState.targetPeriod);
     setTxt('currentMonthName', targetMonthName);
 

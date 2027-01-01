@@ -73,6 +73,26 @@ function getRequiredMonthsCount(targetPeriod) {
     return Math.max(0, (ty - sy) * 12 + (tm - sm) + 1);
 }
 
+// Jumlah bulan yang masih memakai tarif iuran lama.
+function getIuranLamaMonths() {
+    return getRequiredMonthsCount(IURAN_BARU_PERIOD) - 1;
+}
+
+// Total iuran wajib dari awal periode kas sampai target (inklusif).
+function getRequiredAmount(targetPeriod) {
+    const months = getRequiredMonthsCount(targetPeriod);
+    const lama = Math.min(months, getIuranLamaMonths());
+    return lama * appState.iuranLama + (months - lama) * appState.iuranBaru;
+}
+
+// Jumlah bulan yang lunas oleh total pembayaran, dihitung dari bulan pertama.
+function getPaidMonthsCount(totalPaid) {
+    const lama = getIuranLamaMonths();
+    const totalLama = lama * appState.iuranLama;
+    if (totalPaid < totalLama) return Math.floor(totalPaid / appState.iuranLama);
+    return lama + Math.floor((totalPaid - totalLama) / appState.iuranBaru);
+}
+
 // "2026-10" -> "Oktober 2026"
 function formatPeriod(period) {
     const [y, m] = String(period || '').split('-').map(Number);

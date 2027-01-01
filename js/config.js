@@ -27,6 +27,11 @@ function isExcludedMember(nama) {
 
 // Bulan pertama periode kas (bulan ke-1). Kewajiban iuran dihitung dari sini.
 const KAS_START_PERIOD = '2026-08';
+// Iuran naik mulai bulan ini. Bulan sebelumnya tetap dihitung dengan tarif lama,
+// supaya yang sudah lunas tidak jadi menunggak.
+const IURAN_BARU_PERIOD = '2027-01';
+const DEFAULT_IURAN_LAMA = 20000; // pengganti bila settings/iuranPerBulan kosong
+const DEFAULT_IURAN_BARU = 25000; // pengganti bila settings/iuranBaru kosong
 const MONTHS_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const DAYS_ABBR = ['Mg', 'Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb']; // index 0 is Sunday
 const FB_LIMIT_BYTES = 1024 * 1024 * 1024; // 1 GB
@@ -80,7 +85,8 @@ let appState = {
     adminName: null,        // nama dari /roles/{uid}/nama
     role: 'GUEST',          // 'GUEST', 'ANGGOTA', 'ADMIN', 'SPV', 'SUPERADMIN'
     activeTab: 'dashboard',
-    iuranPerBulan: 10000,
+    iuranLama: DEFAULT_IURAN_LAMA, // sebelum IURAN_BARU_PERIOD (settings/iuranPerBulan)
+    iuranBaru: DEFAULT_IURAN_BARU, // mulai IURAN_BARU_PERIOD (settings/iuranBaru)
     targetPeriod: '2026-08', // target pelunasan kas, format YYYY-MM
     saldoAwal: 0,
     kasEntries: [],

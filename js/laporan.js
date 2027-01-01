@@ -5,14 +5,13 @@ function renderLaporan() {
     const jurnalTbody = document.getElementById('jurnalTableBody');
     if (!rekapTbody || !jurnalTbody) return;
 
-    setTxt('rekapTarifBadge', formatRupiah(appState.iuranPerBulan));
+    setTxt('rekapTarifBadge', formatRupiah(appState.iuranBaru));
 
-    let reqMonths = getRequiredMonthsCount(appState.targetPeriod);
-    const reqAmount = reqMonths * appState.iuranPerBulan;
+    const reqAmount = getRequiredAmount(appState.targetPeriod);
 
     rekapTbody.innerHTML = MASTER_MEMBERS.map((m, idx) => {
         const totalPaid = sumBy(appState.kasEntries.filter(e => e.nama === m), 'total');
-        const monthsPaid = Math.floor(totalPaid / appState.iuranPerBulan);
+        const monthsPaid = getPaidMonthsCount(totalPaid);
         const isLunas = totalPaid >= reqAmount;
 
         return `
@@ -101,9 +100,15 @@ function setTargetPeriodBulanIni() {
     setTargetPeriod(todayYM());
 }
 
+function renderIuranInfo() {
+    setTxt('kasIuranInfo', `Sebelum ${formatPeriod(IURAN_BARU_PERIOD)}: ${formatRupiah(appState.iuranLama)}. Mulai ${formatPeriod(IURAN_BARU_PERIOD)}: ${formatRupiah(appState.iuranBaru)}.`);
+}
+
+// Hanya mengubah tarif mulai IURAN_BARU_PERIOD; tarif lama tidak disentuh.
 function updateIuranSetting(val) {
-    appState.iuranPerBulan = parseInt(val);
-    if(appState.isAdminLoggedIn) database.ref('settings/iuranPerBulan').set(appState.iuranPerBulan).catch(err => showWriteError(err, 'Gagal menyimpan iuran.'));
+    appState.iuranBaru = parseInt(val);
+    renderIuranInfo();
+    if(appState.isAdminLoggedIn) database.ref('settings/iuranBaru').set(appState.iuranBaru).catch(err => showWriteError(err, 'Gagal menyimpan iuran.'));
     renderUnpaidMembers();
     renderLaporan();
 }
@@ -158,8 +163,8 @@ function toggleResetUnpaidModal(show=true) {
 
 function executeResetUnpaid(mode) {
     if(!appState.isAdminLoggedIn) return;
-    let reqMonths = getRequiredMonthsCount(appState.targetPeriod);
-    const reqAmount = reqMonths * appState.iuranPerBulan;
+    const reqMonths = getRequiredMonthsCount(appState.targetPeriod);
+    const reqAmount = getRequiredAmount(appState.targetPeriod);
 
     if (mode === 'mark-all-paid') {
         const updates = {};
@@ -167,13 +172,13 @@ function executeResetUnpaid(mode) {
             const totalPaid = sumBy(appState.kasEntries.filter(e => e.nama === m), 'total');
             if (totalPaid < reqAmount) {
                 const diff = reqAmount - totalPaid;
-                const months = diff / appState.iuranPerBulan;
+                const months = reqMonths - getPaidMonthsCount(totalPaid);
                 const key = database.ref('kas').push().key;
                 updates[`kas/${key}`] = {
                     tanggal: todayStr(),
                     nama: m,
                     jumlahBulan: months,
-                    nominalPerBulan: appState.iuranPerBulan,
+                    nominalPerBulan: Math.round(diff / months), // rata-rata bila melewati dua tarif
                     total: diff,
                     catatan: `Pelunasan s/d ${formatPeriod(appState.targetPeriod)}`
                 };
