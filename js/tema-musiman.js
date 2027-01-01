@@ -13,7 +13,7 @@
     const IDUL_FITRI = '2027-03-10';
 
     const TAHUN_BARU = '2027-01-01';
-    const MULAI_PERSIAPAN_RAMADAN = '2027-01-08';
+    const MULAI_PERSIAPAN_RAMADAN = '2027-01-02';
     const TEMA_SELESAI = '2027-03-24';
 
     const wib = s => Date.parse(`${s.includes('T') ? s : s + 'T00:00:00'}+07:00`);
